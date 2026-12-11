@@ -1,0 +1,65 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { AuthProvider, useAuth } from '@/auth/AuthContext'
+import { RequireAuth, RequireMenu } from '@/auth/guards'
+import Layout from '@/components/Layout'
+import { MENU_PATH } from '@/components/menu'
+import Login from '@/pages/login'
+import { ForgotPassword, ResetPassword } from '@/pages/PasswordReset'
+import Dashboard from '@/pages/Dashboard'
+import TugasSaya, { TugasSelesai } from '@/pages/Tugas'
+import Penjadwalan from '@/pages/Penjadwalan'
+import Tim from '@/pages/Tim'
+import ProjectDetail from '@/pages/ProjectDetail'
+import Profil from '@/pages/Profil'
+import { JenisEvent, Karyawan, Lokasi, Mom, ProjectList, Proyek, Role, Wfh } from '@/pages/Modules'
+
+const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
+
+/** Arahkan "/" ke menu pertama yang boleh dilihat user. */
+function Home() {
+  const { me } = useAuth()
+  const first = me?.akses.find((a) => a.lihat && MENU_PATH[a.kode_menu])
+  return first ? <Navigate to={MENU_PATH[first.kode_menu]!} replace /> : <div className="p-8">Akun Anda belum memiliki akses menu.</div>
+}
+
+const guarded = (menu: string, el: React.ReactNode) => <Route element={<RequireMenu menu={menu} />}>{el}</Route>
+
+export default function App() {
+  return (
+    <QueryClientProvider client={qc}>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route path="/lupa-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
+            <Route element={<RequireAuth />}>
+              <Route element={<Layout />}>
+                <Route path="/" element={<Home />} />
+                {guarded('analitik_admin', <Route path="/dashboard" element={<Dashboard />} />)}
+                {guarded('tugas_saya', <Route path="/tugas" element={<TugasSaya />} />)}
+                {guarded('tugas_selesai', <Route path="/tugas-selesai" element={<TugasSelesai />} />)}
+                {guarded('penjadwalan', <Route path="/penjadwalan" element={<Penjadwalan />} />)}
+                {guarded('manajemen_tim', <Route path="/tim" element={<Tim />} />)}
+                {guarded('manajemen_project', <>
+                  <Route path="/project" element={<ProjectList />} />
+                  <Route path="/project/:id" element={<ProjectDetail />} />
+                </>)}
+                {guarded('mom', <Route path="/mom" element={<Mom />} />)}
+                {guarded('wfh', <Route path="/wfh" element={<Wfh />} />)}
+                {guarded('data_karyawan', <Route path="/karyawan" element={<Karyawan />} />)}
+                {guarded('proyek', <Route path="/proyek" element={<Proyek />} />)}
+                {guarded('lokasi', <Route path="/lokasi" element={<Lokasi />} />)}
+                {guarded('jenis_event', <Route path="/jenis-event" element={<JenisEvent />} />)}
+                {guarded('manajemen_role', <Route path="/role" element={<Role />} />)}
+                <Route path="/profil" element={<Profil />} />
+              </Route>
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </QueryClientProvider>
+  )
+}
