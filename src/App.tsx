@@ -15,6 +15,7 @@ import ProjectList from '@/pages/ProjectList'
 import ProjectForm from '@/pages/ProjectForm'
 import WfhForm from '@/pages/WfhForm'
 import MomForm from '@/pages/MomForm'
+import MomDetail from '@/pages/MomDetail'
 import Profil from '@/pages/Profil'
 import { JenisEvent, Karyawan, Lokasi, Mom, Proyek, Role, Wfh } from '@/pages/Modules'
 
@@ -54,6 +55,8 @@ export default function App() {
                 {guarded('mom', <>
                   <Route path="/mom" element={<Mom />} />
                   <Route path="/mom/baru" element={<MomForm />} />
+                  <Route path="/mom/:id" element={<MomDetail />} />
+                  <Route path="/mom/:id/ubah" element={<MomForm />} />
                 </>)}
                 {guarded('wfh', <>
                   <Route path="/wfh" element={<Wfh />} />

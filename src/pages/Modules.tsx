@@ -325,10 +325,17 @@ export function Mom() {
       endpoint="/api/mom"
       deletable
       actions={can('mom', 'buat') && <Button variant="ghost" className="!text-brand" onClick={() => nav('/mom/baru')}>+ Buat MoM</Button>}
+      onRowClick={(r) => nav(`/mom/${r.id}`)}
       rowActions={(r) => (
-        <button className="text-xs text-brand hover:underline" onClick={() => download(`/api/mom/${r.id}/download`, `mom-${r.id}.docx`).catch((e) => alert(errorMessage(e)))}>
-          Unduh
-        </button>
+        <>
+          <button className="text-xs text-brand hover:underline" onClick={() => nav(`/mom/${r.id}`)}>Detail</button>
+          {r.status === 'draft' && can('mom', 'ubah') && (
+            <button className="text-xs text-brand hover:underline" onClick={() => nav(`/mom/${r.id}/ubah`)}>Ubah</button>
+          )}
+          <button className="text-xs text-brand hover:underline" onClick={() => download(`/api/mom/${r.id}/download`, `mom-${r.id}.docx`).catch((e) => alert(errorMessage(e)))}>
+            Unduh
+          </button>
+        </>
       )}
       columns={[
         { header: 'Meeting', key: 'judul_event' },

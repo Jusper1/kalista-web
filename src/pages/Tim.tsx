@@ -5,6 +5,7 @@ import { useAuth } from '@/auth/AuthContext'
 import { Avatar, Badge, Button, Card, ErrorBox, Input, Modal, PageHeader, Select, Spinner, Stat } from '@/components/ui'
 import { iso, jam, label } from '@/lib/format'
 import { AturRole } from './Modules'
+import TimAnggota from './TimAnggota'
 
 interface Avail {
   user_id: number
@@ -38,6 +39,24 @@ const CELL: Record<string, string> = {
   cuti: 'bg-slate-200 text-slate-600',
 }
 const CELL_LABEL: Record<string, string> = { kantor: 'Kantor', wfh: 'WFH', dinas: 'Site Visit', cuti: 'Cuti' }
+
+const BATAS_TUGAS = 10 // acuan kapasitas tugas aktif per orang untuk batang di kartu
+
+function BebanTugas({ aktif }: { aktif: number }) {
+  const persen = Math.min(100, (aktif / BATAS_TUGAS) * 100)
+  const padat = aktif >= BATAS_TUGAS * 0.8
+  return (
+    <div className="mt-3">
+      <div className="flex items-center justify-between text-xs">
+        <span className="text-slate-500">Tugas aktif</span>
+        <span className="font-semibold text-slate-800">{aktif} dari {BATAS_TUGAS}</span>
+      </div>
+      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+        <div className={`h-full rounded-full ${padat ? 'bg-red-500' : 'bg-brand'}`} style={{ width: `${persen}%` }} />
+      </div>
+    </div>
+  )
+}
 
 function TambahAnggota({ onClose }: { onClose: () => void }) {
   const q = useQuery({
@@ -76,6 +95,7 @@ export default function Tim() {
   const [status, setStatus] = useState('')
   const [cari, setCari] = useState('')
   const [tambah, setTambah] = useState(false)
+  const [detail, setDetail] = useState<number | null>(null)
 
   const todayQ = useQuery({ queryKey: ['availability', today], queryFn: () => getAvail(today) })
   // Data karyawan hanya untuk jabatan/tim; bila tidak punya akses, kartu tetap tampil tanpa info itu.
@@ -84,6 +104,13 @@ export default function Tim() {
     queryFn: () => getList<Kary>('/api/karyawan', { status: 'aktif', per_page: 100 }),
     retry: false,
   })
+    // Jumlah tugas aktif semua anggota dalam satu request.
+  const bebanQ = useQuery({
+    queryKey: ['tim-beban'],
+    queryFn: () => get<{ user_id: number; aktif: number }[]>('/api/tim/beban'),
+    retry: false,
+  })
+  const beban = useMemo(() => new Map((bebanQ.data ?? []).map((b) => [b.user_id, b.aktif])), [bebanQ.data])
   const days = useMemo(weekDays, [])
   const week = useQueries({
     queries: days.map((d) => ({ queryKey: ['availability', iso(d)], queryFn: () => getAvail(iso(d)) })),
@@ -149,7 +176,7 @@ export default function Tim() {
         {todayQ.isError && <ErrorBox msg={errorMessage(todayQ.error)} />}
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {rows.map((m) => (
-            <div key={m.user_id} className="rounded-xl border p-3">
+            <div key={m.user_id} role="button" tabIndex={0} onClick={() => setDetail(m.user_id)} onKeyDown={(e) => e.key === 'Enter' && setDetail(m.user_id)} className="cursor-pointer rounded-xl border p-3 transition hover:border-brand hover:shadow-sm">
               <div className="flex items-center gap-2">
                 <Avatar nama={m.name} />
                 <div className="min-w-0">
@@ -174,6 +201,11 @@ export default function Tim() {
                     ? `${jam(m.jadwal[0]!.jam_mulai)} · ${m.jadwal[0]!.judul}`
                     : m.keterangan ?? 'Tidak ada jadwal hari ini'}
               </div>
+                            <BebanTugas aktif={beban.get(m.user_id) ?? 0} />
+              <div className="mt-3 flex items-center justify-between border-t pt-2 text-xs font-medium text-brand">
+                <span>Lihat tugas</span>
+                <span aria-hidden>›</span>
+              </div>
             </div>
           ))}
         </div>
@@ -197,7 +229,7 @@ export default function Tim() {
             <tbody>
               {members.map((m) => (
                 <tr key={m.user_id} className="border-t">
-                  <td className="px-2 py-2"><span className="flex items-center gap-2"><Avatar nama={m.name} />{m.name}</span></td>
+                  <td className="px-2 py-2"><button className="flex items-center gap-2 hover:text-brand hover:underline" onClick={() => setDetail(m.user_id)}><Avatar nama={m.name} />{m.name}</button></td>
                   {week.map((w, i) => {
                     const st = w.data?.find((a) => a.user_id === m.user_id)?.status
                     return (
@@ -215,6 +247,7 @@ export default function Tim() {
         </div>
       </Card>
       {tambah && <TambahAnggota onClose={() => setTambah(false)} />}
+      {detail !== null && <TimAnggota userId={detail} onClose={() => setDetail(null)} />}
     </div>
   )
 }

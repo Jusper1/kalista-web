@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { errorMessage, get, getList } from '@/lib/api'
 import { useAuth } from '@/auth/AuthContext'
 import { Avatar, Badge, Button, Card, Empty, ErrorBox, Input, PageHeader, Select, Spinner, Stat } from '@/components/ui'
+import { EditProjectModal } from '@/components/ProjectModals'
 import { label, tgl } from '@/lib/format'
 
 interface Proyek {
@@ -11,7 +12,9 @@ interface Proyek {
   kode_proyek: string
   nama_proyek: string
   klien_unit: string | null
+  pic_id: number | null
   pic_nama: string | null
+  deskripsi: string | null
   tanggal_mulai: string | null
   tanggal_selesai: string | null
   progres: number
@@ -75,6 +78,7 @@ export default function ProjectList() {
   const [pm, setPm] = useState('')
   const [urut, setUrut] = useState('deadline')
   const [open, setOpen] = useState<number | null>(null)
+  const [edit, setEdit] = useState<Proyek | null>(null)
 
   const list = useQuery({ queryKey: ['project-list'], queryFn: () => getList<Proyek>('/api/proyek', { per_page: 100 }) })
   const all = list.data?.data ?? []
@@ -147,14 +151,14 @@ export default function ProjectList() {
                   <Fragment key={p.id}>
                     <tr className="border-t">
                       <td className="px-2"><button aria-label="Buka fase" onClick={() => setOpen(open === p.id ? null : p.id)} className="text-slate-400 hover:text-slate-700">{open === p.id ? '▾' : '▸'}</button></td>
-                      <td className="px-3 py-2"><div className="font-medium">{p.nama_proyek}</div><div className="text-xs text-slate-500">{p.klien_unit ?? p.kode_proyek}</div></td>
+                      <td className="px-3 py-2"><button className="text-left font-medium hover:text-brand hover:underline" onClick={() => nav(`/project/${p.id}`)}>{p.nama_proyek}</button><div className="text-xs text-slate-500">{p.klien_unit ?? p.kode_proyek}</div></td>
                       <td className="px-3 py-2">{p.pic_nama ? <span className="flex items-center gap-1.5"><Avatar nama={p.pic_nama} />{p.pic_nama}</span> : '—'}</td>
                       <td className="px-3 py-2 text-xs">{tgl(p.tanggal_mulai)} s.d. {tgl(p.tanggal_selesai)}</td>
                       <td className="px-3 py-2">
                         <div className="flex items-center gap-2"><div className="h-1.5 w-20 rounded bg-slate-100"><div className="h-1.5 rounded bg-brand" style={{ width: `${p.progres}%` }} /></div><span className="text-xs">{p.progres}%</span></div>
                       </td>
                       <td className="px-3 py-2"><Badge tone={p.status === 'berjalan' ? 'dikerjakan' : p.status}>{label(p.status)}</Badge></td>
-                      <td className="px-3 py-2 text-right"><button className="text-xs text-brand hover:underline" onClick={() => nav(`/project/${p.id}`)}>Detail</button></td>
+                      <td className="space-x-3 whitespace-nowrap px-3 py-2 text-right"><button className="text-xs text-brand hover:underline" onClick={() => nav(`/project/${p.id}`)}>Detail</button>{can('manajemen_project', 'ubah') && <button className="text-xs text-brand hover:underline" onClick={() => setEdit(p)}>Ubah</button>}</td>
                     </tr>
                     {open === p.id && <tr className="bg-slate-50"><td /><td colSpan={6} className="pb-3"><Phases id={p.id} /></td></tr>}
                   </Fragment>
@@ -165,6 +169,7 @@ export default function ProjectList() {
         )}
         <p className="pt-3 text-xs text-slate-500">Menampilkan {rows.length} project</p>
       </Card>
+      {edit && <EditProjectModal proyek={edit} onClose={() => setEdit(null)} />}
     </div>
   )
 }
