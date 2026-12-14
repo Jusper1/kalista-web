@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { errorMessage, get, getList, send } from '@/lib/api'
+import { download, errorMessage, get, getList, send } from '@/lib/api'
 import { useAuth } from '@/auth/AuthContext'
 import { useOptions } from '@/api/options'
 import {
@@ -242,16 +242,33 @@ export default function TugasSaya() {
   )
 }
 
+const JENIS_LABEL: Record<string, string> = { development: 'Development', bug_fixing: 'Bug Fixing', lainnya: 'Lainnya' }
+const JENIS_TONE: Record<string, string> = {
+  development: 'bg-sky-100 text-sky-700',
+  bug_fixing: 'bg-rose-100 text-rose-700',
+  lainnya: 'bg-slate-100 text-slate-600',
+}
+
+function ketepatanTeks(k: Tugas['ketepatan']) {
+  if (!k) return null
+  if (k.label === 'telat') return { text: `Telat ${k.hari} hari`, tone: 'terlambat' }
+  if (k.label === 'lebih_cepat') return { text: `Lebih cepat ${k.hari} hari`, tone: 'selesai' }
+  return { text: 'Tepat waktu', tone: 'selesai' }
+}
+
 export function TugasSelesai() {
-  const [page, setPage] = useState(1)
+  const now = new Date()
+  const [dari, setDari] = useState(iso(new Date(now.getFullYear(), now.getMonth(), 1)))
+  const [sampai, setSampai] = useState(iso(new Date(now.getFullYear(), now.getMonth() + 1, 0)))
   const [jenis, setJenis] = useState('')
   const [urut, setUrut] = useState('terbaru')
-  const [bulan, setBulan] = useState(iso(new Date()).slice(0, 7))
-  const params = { bulan, jenis, urut }
+  const [page, setPage] = useState(1)
+  const [unduh, setUnduh] = useState(false)
+  const params = { dari, sampai, jenis, urut }
 
   const ringkas = useQuery({
-    queryKey: ['tugas-selesai', 'ringkasan', params],
-    queryFn: () => get<{ total: number; bug_fixing: number; development: number; tepat_waktu: number }>('/api/tugas/selesai/ringkasan', { bulan, jenis }),
+    queryKey: ['tugas-selesai', 'ringkasan', dari, sampai, jenis],
+    queryFn: () => get<{ total: number; bug_fixing: number; development: number; tepat_waktu: number }>('/api/tugas/selesai/ringkasan', { dari, sampai, jenis }),
   })
   const list = useQuery({
     queryKey: ['tugas-selesai', 'list', page, params],
@@ -259,10 +276,32 @@ export function TugasSelesai() {
     placeholderData: keepPreviousData,
   })
   const r = ringkas.data
+  const reset = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage(1) }
+  const bulanTeks = new Date(dari).toLocaleDateString('id-ID', { month: 'long' })
+
+  const unduhLaporan = async () => {
+    setUnduh(true)
+    try {
+      const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString()
+      await download(`/api/tugas/selesai/laporan?${qs}`, 'laporan-tugas-selesai.csv')
+    } catch (e) {
+      alert(errorMessage(e))
+    } finally {
+      setUnduh(false)
+    }
+  }
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Tugas Selesai" subtitle="Riwayat tugas yang sudah kamu selesaikan" />
+      <PageHeader
+        title="Tugas Selesai"
+        subtitle="Riwayat tugas yang sudah kamu selesaikan"
+        actions={
+          <Button variant="ghost" className="!text-brand" disabled={unduh} onClick={unduhLaporan}>
+            {unduh ? 'Menyiapkan…' : '⬇ Unduh laporan'}
+          </Button>
+        }
+      />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Total Selesai" value={r?.total ?? '–'} />
         <Stat label="Bug Fixing" value={r?.bug_fixing ?? '–'} />
@@ -270,35 +309,47 @@ export function TugasSelesai() {
         <Stat label="Tepat Waktu" value={r ? `${r.tepat_waktu} dari ${r.total}` : '–'} />
       </div>
       <Card>
-        <div className="mb-3 flex flex-wrap gap-2">
-          <Input type="month" className="!w-auto" value={bulan} onChange={(e) => { setBulan(e.target.value); setPage(1) }} />
-          <Select className="!w-auto" value={jenis} onChange={(e) => { setJenis(e.target.value); setPage(1) }}>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <Input type="date" className="!w-auto" value={dari} max={sampai} onChange={(e) => reset(setDari)(e.target.value)} />
+          <span className="text-slate-400">–</span>
+          <Input type="date" className="!w-auto" value={sampai} min={dari} onChange={(e) => reset(setSampai)(e.target.value)} />
+          <Select className="!w-auto" value={jenis} onChange={(e) => reset(setJenis)(e.target.value)}>
             <option value="">Semua jenis tugas</option>
-            <option value="development">Development</option>
-            <option value="bug_fixing">Bug Fixing</option>
-            <option value="lainnya">Lainnya</option>
+            {Object.entries(JENIS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Select>
-          <Select className="!w-auto" value={urut} onChange={(e) => setUrut(e.target.value)}>
+          <Select className="!w-auto" value={urut} onChange={(e) => reset(setUrut)(e.target.value)}>
             <option value="terbaru">Terbaru</option>
             <option value="terlama">Terlama</option>
           </Select>
         </div>
+        {r && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-brand-soft px-3 py-2 text-sm">
+            <span className="font-medium">{r.total} tugas selesai di {bulanTeks}</span>
+            <span className="text-brand">{r.tepat_waktu} tepat waktu</span>
+          </div>
+        )}
         {list.isLoading && <Spinner />}
         {list.isError && <ErrorBox msg={errorMessage(list.error)} />}
         {list.data && list.data.data.length === 0 && <Empty>Belum ada tugas selesai pada periode ini.</Empty>}
-        <div className="divide-y">
-          {list.data?.data.map((t) => (
-            <div key={t.id} className="flex items-center justify-between gap-3 py-3 text-sm">
-              <div>
-                <div className="font-medium">{t.judul}</div>
-                <div className="text-xs text-slate-500">{t.proyek_nama ?? '—'} · {label(t.jenis_tugas)}</div>
+        <div className="grid gap-3 md:grid-cols-2">
+          {list.data?.data.map((t) => {
+            const k = ketepatanTeks(t.ketepatan)
+            return (
+              <div key={t.id} className="rounded-xl border p-3 text-sm">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="font-medium">{t.judul}</div>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${JENIS_TONE[t.jenis_tugas] ?? JENIS_TONE.lainnya}`}>
+                    {JENIS_LABEL[t.jenis_tugas] ?? label(t.jenis_tugas)}
+                  </span>
+                </div>
+                <div className="text-xs text-slate-500">{t.proyek_nama ?? 'Tanpa proyek'}</div>
+                <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
+                  <span>Selesai {tgl(t.tanggal_selesai)}</span>
+                  {k && <Badge tone={k.tone}>{k.text}</Badge>}
+                </div>
               </div>
-              <div className="text-right text-xs text-slate-500">
-                Selesai {tgl(t.tanggal_selesai)}
-                <div>{t.ketepatan ? <Badge tone={t.ketepatan.hari > 0 ? 'terlambat' : 'selesai'}>{t.ketepatan.label}</Badge> : null}</div>
-              </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
         <Pagination meta={list.data?.meta} onPage={setPage} />
       </Card>

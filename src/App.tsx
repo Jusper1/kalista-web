@@ -4,15 +4,19 @@ import { AuthProvider, useAuth } from '@/auth/AuthContext'
 import { RequireAuth, RequireMenu } from '@/auth/guards'
 import Layout from '@/components/Layout'
 import { MENU_PATH } from '@/components/menu'
-import Login from '@/pages/login'
+import Login from '@/pages/Login'
 import { ForgotPassword, ResetPassword } from '@/pages/PasswordReset'
 import Dashboard from '@/pages/Dashboard'
 import TugasSaya, { TugasSelesai } from '@/pages/Tugas'
 import Penjadwalan from '@/pages/Penjadwalan'
 import Tim from '@/pages/Tim'
 import ProjectDetail from '@/pages/ProjectDetail'
+import ProjectList from '@/pages/ProjectList'
+import ProjectForm from '@/pages/ProjectForm'
+import WfhForm from '@/pages/WfhForm'
+import MomForm from '@/pages/MomForm'
 import Profil from '@/pages/Profil'
-import { JenisEvent, Karyawan, Lokasi, Mom, ProjectList, Proyek, Role, Wfh } from '@/pages/Modules'
+import { JenisEvent, Karyawan, Lokasi, Mom, Proyek, Role, Wfh } from '@/pages/Modules'
 
 const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
 
@@ -44,10 +48,17 @@ export default function App() {
                 {guarded('manajemen_tim', <Route path="/tim" element={<Tim />} />)}
                 {guarded('manajemen_project', <>
                   <Route path="/project" element={<ProjectList />} />
+                  <Route path="/project/baru" element={<ProjectForm />} />
                   <Route path="/project/:id" element={<ProjectDetail />} />
                 </>)}
-                {guarded('mom', <Route path="/mom" element={<Mom />} />)}
-                {guarded('wfh', <Route path="/wfh" element={<Wfh />} />)}
+                {guarded('mom', <>
+                  <Route path="/mom" element={<Mom />} />
+                  <Route path="/mom/baru" element={<MomForm />} />
+                </>)}
+                {guarded('wfh', <>
+                  <Route path="/wfh" element={<Wfh />} />
+                  <Route path="/wfh/baru" element={<WfhForm />} />
+                </>)}
                 {guarded('data_karyawan', <Route path="/karyawan" element={<Karyawan />} />)}
                 {guarded('proyek', <Route path="/proyek" element={<Proyek />} />)}
                 {guarded('lokasi', <Route path="/lokasi" element={<Lokasi />} />)}
