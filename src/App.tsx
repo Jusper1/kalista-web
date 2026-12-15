@@ -8,6 +8,8 @@ import Login from '@/pages/Login'
 import { ForgotPassword, ResetPassword } from '@/pages/PasswordReset'
 import Dashboard from '@/pages/Dashboard'
 import TugasSaya, { TugasSelesai } from '@/pages/Tugas'
+import TugasSelesaiDetail from '@/pages/TugasSelesaiDetail'
+import Notifikasi from '@/pages/Notifikasi'
 import Penjadwalan from '@/pages/Penjadwalan'
 import Tim from '@/pages/Tim'
 import ProjectDetail from '@/pages/ProjectDetail'
@@ -46,7 +48,10 @@ export default function App() {
                 <Route path="/" element={<Home />} />
                 {guarded('analitik_admin', <Route path="/dashboard" element={<Dashboard />} />)}
                 {guarded('tugas_saya', <Route path="/tugas" element={<TugasSaya />} />)}
-                {guarded('tugas_selesai', <Route path="/tugas-selesai" element={<TugasSelesai />} />)}
+                {guarded('tugas_selesai', <>
+                  <Route path="/tugas-selesai" element={<TugasSelesai />} />
+                  <Route path="/tugas-selesai/:id" element={<TugasSelesaiDetail />} />
+                </>)}
                 {guarded('penjadwalan', <Route path="/penjadwalan" element={<Penjadwalan />} />)}
                 {guarded('manajemen_tim', <Route path="/tim" element={<Tim />} />)}
                 {guarded('manajemen_project', <>
@@ -72,6 +77,7 @@ export default function App() {
                 {guarded('jenis_event', <Route path="/jenis-event" element={<JenisEvent />} />)}
                 {guarded('manajemen_role', <Route path="/role" element={<Role />} />)}
                 <Route path="/profil" element={<Profil />} />
+                <Route path="/notifikasi" element={<Notifikasi />} />
               </Route>
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
