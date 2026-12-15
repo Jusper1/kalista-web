@@ -17,7 +17,9 @@ import WfhForm from '@/pages/WfhForm'
 import MomForm from '@/pages/MomForm'
 import MomDetail from '@/pages/MomDetail'
 import Profil from '@/pages/Profil'
-import { JenisEvent, Karyawan, Lokasi, Mom, Proyek, Role, Wfh } from '@/pages/Modules'
+import WfhList from '@/pages/WfhList'
+import WfhDetail from '@/pages/WfhDetail'
+import { JenisEvent, Karyawan, Lokasi, Mom, Proyek, Role } from '@/pages/Modules'
 
 const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
 
@@ -59,8 +61,10 @@ export default function App() {
                   <Route path="/mom/:id/ubah" element={<MomForm />} />
                 </>)}
                 {guarded('wfh', <>
-                  <Route path="/wfh" element={<Wfh />} />
+                  <Route path="/wfh" element={<WfhList />} />
                   <Route path="/wfh/baru" element={<WfhForm />} />
+                  <Route path="/wfh/:id" element={<WfhDetail />} />
+                  <Route path="/wfh/:id/edit" element={<WfhForm />} />
                 </>)}
                 {guarded('data_karyawan', <Route path="/karyawan" element={<Karyawan />} />)}
                 {guarded('proyek', <Route path="/proyek" element={<Proyek />} />)}

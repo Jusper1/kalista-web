@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query'
 import { errorMessage, send } from '@/lib/api'
 import { useAuth } from '@/auth/AuthContext'
 import { Button, Card, ErrorBox, Field, Input, PageHeader } from '@/components/ui'
+import SignatureCard from '@/components/SignatureCard'
 
 export default function Profil() {
   const { me, reload } = useAuth()
@@ -56,6 +57,7 @@ export default function Profil() {
             <Button disabled={simpan.isPending}>Simpan</Button>
           </form>
         </Card>
+        <SignatureCard />
         <Card>
           <form onSubmit={onPw} className="space-y-3">
             <h3 className="font-semibold">Ganti Password</h3>

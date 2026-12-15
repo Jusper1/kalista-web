@@ -93,11 +93,16 @@ export async function send<T = unknown>(
   return r.data.data as T
 }
 
-export async function upload<T = unknown>(url: string, field: string, file: File): Promise<T> {
+export async function upload<T = unknown>(url: string, field: string, file: File, method: 'post' | 'put' = 'post'): Promise<T> {
   const fd = new FormData()
   fd.append(field, file)
-  const r = await api.post(url, fd)
+  const r = await api.request({ method, url, data: fd })
   return r.data.data as T
+}
+
+export async function fetchBlob(url: string): Promise<Blob> {
+  const r = await api.get(url, { responseType: 'blob' })
+  return r.data as Blob
 }
 
 /** Unduh file (butuh header Authorization, jadi tidak bisa memakai <a href> langsung). */
