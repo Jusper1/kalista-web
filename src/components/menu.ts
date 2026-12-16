@@ -1,6 +1,5 @@
 import type { IconName } from './icons'
 
-/** Pemetaan kode_menu dari backend ke path halaman. Urutan sidebar mengikuti data akses dari /api/me. */
 export const MENU_PATH: Record<string, string> = {
   analitik_admin: '/dashboard',
   tugas_saya: '/tugas',
@@ -18,7 +17,6 @@ export const MENU_PATH: Record<string, string> = {
   profil: '/profil',
 }
 
-/** Ikon sidebar per kode_menu (kode dari master_menu). */
 export const MENU_ICON: Record<string, IconName> = {
   analitik_admin: 'grid',
   analitik_personal: 'analytics',

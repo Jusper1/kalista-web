@@ -8,7 +8,6 @@ import { tgl } from '@/lib/format'
 import { JENIS_LABEL, PRIORITAS_LABEL, STATUS_LABEL } from '@/lib/tugas'
 import type { TugasDetail } from '@/lib/tugas'
 
-/** Modal "Update Tugas" untuk penerima: hanya status + catatan. Isi tugas dikunci (hanya pemberi yang bisa mengubah). */
 export default function TugasUpdateModal({ taskId, onClose }: { taskId: number; onClose: () => void }) {
   const q = useQuery({ queryKey: ['tugas-detail', taskId], queryFn: () => get<TugasDetail>(`/api/tugas/${taskId}`) })
   if (q.data) return <Form t={q.data} onClose={onClose} />

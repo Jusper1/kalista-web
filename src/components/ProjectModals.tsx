@@ -40,7 +40,6 @@ function useRefreshProject() {
     ])
 }
 
-/** Ubah data dasar project (nama, klien, PIC, tanggal, status). Progres tidak diubah di sini: dihitung dari fase. */
 export function EditProjectModal({ proyek, onClose }: { proyek: ProyekData; onClose: () => void }) {
   const users = useOptions('users')
   const refresh = useRefreshProject()
@@ -78,7 +77,6 @@ export function EditProjectModal({ proyek, onClose }: { proyek: ProyekData; onCl
   )
 }
 
-/** Tambah atau ubah satu fase beserta anggota per peran. */
 export function PhaseModal({
   proyekId,
   phase,
@@ -105,7 +103,6 @@ export function PhaseModal({
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
-  // Peran bawaan + peran kustom yang sudah ada di fase ini.
   const peranList = [...new Set([...PERAN, ...Object.keys(anggota)])]
   const nm = (id: number) => String(users.data?.find((u) => u.id === id)?.name ?? `#${id}`)
   const add = (peran: string, uid: number) => setAnggota((p) => ({ ...p, [peran]: [...new Set([...(p[peran] ?? []), uid])] }))

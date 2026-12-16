@@ -6,7 +6,8 @@ import type { Akses } from '@/auth/AuthContext'
 import { MENU_ICON, MENU_PATH } from './menu'
 import NotificationBell from './NotificationBell'
 import UserMenu from './UserMenu'
-import { Icon, Logo } from './icons'
+import { Icon } from './icons'
+import logo from '@/assets/logo-kalista.png'
 import { SearchInput } from './ui'
 
 const JUDUL_EKSTRA: Record<string, string> = { '/notifikasi': 'Notifikasi' }
@@ -44,7 +45,7 @@ export default function Layout() {
         className={`${collapsed ? 'w-[72px]' : 'w-60'} sticky top-0 h-screen shrink-0 overflow-y-auto bg-brand-dark text-white transition-all kal-scroll`}
       >
         <div className={`flex items-center py-5 ${collapsed ? 'justify-center px-2' : 'justify-between px-5'}`}>
-          {!collapsed && <Logo />}
+          {!collapsed && <img src={logo} alt="Kalista" className="h-9 w-auto select-none" draggable={false} />}
           <button
             onClick={() => setCollapsed((v) => !v)}
             className="rounded-md p-1.5 text-white/70 hover:bg-white/10 hover:text-white"

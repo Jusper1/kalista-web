@@ -27,7 +27,7 @@ function MomFormBody({ mom }: { mom?: MomData }) {
   const id = mom?.id
   const editing = !!mom
 
-  const [eventId, setEventId] = useState('')
+  const [eventId, setEventId] = useState(() => new URLSearchParams(window.location.search).get('event_id') ?? '')
   const [agenda, setAgenda] = useState(mom?.agenda ?? '')
   const [poin, setPoin] = useState<string[]>(mom?.pembahasan?.length ? mom.pembahasan : [''])
   const [hadir, setHadir] = useState<Record<number, string>>(() =>

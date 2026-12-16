@@ -11,6 +11,7 @@ import TugasSaya, { TugasSelesai } from '@/pages/Tugas'
 import TugasSelesaiDetail from '@/pages/TugasSelesaiDetail'
 import Notifikasi from '@/pages/Notifikasi'
 import Penjadwalan from '@/pages/Penjadwalan'
+import PenjadwalanForm from '@/pages/PenjadwalanForm'
 import Tim from '@/pages/Tim'
 import ProjectDetail from '@/pages/ProjectDetail'
 import ProjectList from '@/pages/ProjectList'
@@ -52,7 +53,11 @@ export default function App() {
                   <Route path="/tugas-selesai" element={<TugasSelesai />} />
                   <Route path="/tugas-selesai/:id" element={<TugasSelesaiDetail />} />
                 </>)}
-                {guarded('penjadwalan', <Route path="/penjadwalan" element={<Penjadwalan />} />)}
+                {guarded('penjadwalan', <>
+                  <Route path="/penjadwalan" element={<Penjadwalan />} />
+                  <Route path="/penjadwalan/baru" element={<PenjadwalanForm />} />
+                  <Route path="/penjadwalan/:id/ubah" element={<PenjadwalanForm />} />
+                </>)}
                 {guarded('manajemen_tim', <Route path="/tim" element={<Tim />} />)}
                 {guarded('manajemen_project', <>
                   <Route path="/project" element={<ProjectList />} />

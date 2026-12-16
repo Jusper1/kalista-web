@@ -13,7 +13,6 @@ export interface FieldDef {
   min?: number
   max?: number
   options?: { value: string | number | boolean; label: string }[]
-  /** Nilai bawaan saat form dibuka untuk data baru. */
   defaultValue?: unknown
 }
 
@@ -28,7 +27,6 @@ interface Props {
   onClose: () => void
 }
 
-/** Ubah isian form menjadi payload API: kosong -> null, number -> Number, select angka/boolean -> tipe aslinya. */
 function toPayload(fields: FieldDef[], v: Values): Values {
   const out: Values = {}
   for (const f of fields) {

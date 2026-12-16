@@ -8,10 +8,6 @@ interface User {
   name: string
 }
 
-/**
- * Kolom "Ditugaskan ke": chip anggota terpilih (dengan jumlah tugas aktif) + kolom ketik untuk
- * mencari & menambah anggota lain, seperti pada desain.
- */
 export default function PenerimaPicker({
   users,
   value,
@@ -22,7 +18,6 @@ export default function PenerimaPicker({
   users: User[]
   value: number[]
   onChange: (ids: number[]) => void
-  /** id user -> jumlah tugas aktif (dari /api/tugas/periksa). */
   aktif?: Record<number, number>
   max?: number
 }) {

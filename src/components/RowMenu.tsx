@@ -9,10 +9,7 @@ export interface RowMenuItem {
   onClick: () => void
 }
 
-/**
- * Menu "…" di ujung baris tabel. Dropdown memakai posisi fixed supaya tidak terpotong
- * oleh container tabel yang overflow-x-auto, dan membuka ke atas bila dekat tepi bawah layar.
- */
+
 export default function RowMenu({ items, label = 'Aksi' }: { items: RowMenuItem[]; label?: string }) {
   const btn = useRef<HTMLButtonElement>(null)
   const box = useRef<HTMLDivElement>(null)

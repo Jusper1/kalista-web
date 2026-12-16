@@ -113,6 +113,12 @@ const tones: Record<string, string> = {
   tepat_waktu: 'bg-[#d6efec] text-[#00666b]',
   lebih_cepat: 'bg-[#d6efec] text-[#00666b]',
   telat: 'bg-amber-100 text-amber-700',
+  // status ketersediaan anggota tim
+  tersedia: 'bg-[#d6efec] text-[#00666b]',
+  meeting: 'bg-blue-100 text-blue-700',
+  wfh: 'bg-amber-100 text-amber-700',
+  cuti: 'bg-slate-100 text-slate-600',
+  dinas: 'bg-sky-100 text-sky-700',
 }
 
 const dots: Record<string, string> = {
@@ -129,6 +135,11 @@ const dots: Record<string, string> = {
   tepat_waktu: 'bg-brand',
   lebih_cepat: 'bg-brand',
   telat: 'bg-amber-500',
+  tersedia: 'bg-brand',
+  meeting: 'bg-blue-500',
+  wfh: 'bg-amber-500',
+  cuti: 'bg-slate-400',
+  dinas: 'bg-sky-500',
 }
 
 /** `dot` menambah titik berwarna di depan teks (gaya pill pada tabel). */
@@ -326,17 +337,23 @@ export function Pagination({
   )
 }
 
-export function Avatar({ nama, size = 'md' }: { nama: string; size?: 'sm' | 'md' | 'lg' }) {
+const WARNA_AVATAR = [
+  'bg-[#cfeeea] text-[#00666b]',
+  'bg-[#fde9c8] text-[#b9741a]',
+  'bg-[#dbe7fb] text-[#1d4ed8]',
+  'bg-[#ebe3fb] text-[#6d28d9]',
+  'bg-[#fbdfe8] text-[#be185d]',
+]
+
+export function Avatar({ nama, size = 'md', warna }: { nama: string; size?: 'sm' | 'md' | 'lg' | 'xl'; warna?: boolean }) {
   const ini = nama
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join('')
-  const sz = { sm: 'h-6 w-6 text-[10px]', md: 'h-7 w-7 text-xs', lg: 'h-10 w-10 text-sm' }[size]
-  return (
-    <span className={`inline-flex shrink-0 items-center justify-center rounded-full bg-[#cfeeea] font-semibold text-[#00666b] ${sz}`}>
-      {ini}
-    </span>
-  )
+  const sz = { sm: 'h-6 w-6 text-[10px]', md: 'h-7 w-7 text-xs', lg: 'h-10 w-10 text-sm', xl: 'h-12 w-12 text-base' }[size]
+  const idx = [...nama].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % WARNA_AVATAR.length
+  const cls = warna ? WARNA_AVATAR[idx] : WARNA_AVATAR[0]
+  return <span className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold ${cls} ${sz}`}>{ini}</span>
 }

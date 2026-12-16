@@ -21,14 +21,14 @@ interface Periksa {
  * Modal "Buat Tugas" (tanpa `tugas`) dan "Ubah Tugas" (dengan `tugas`).
  * Hak ubah tetap dicek backend: hanya pemberi tugas atau admin yang boleh mengubah isi tugas.
  */
-export default function TugasFormModal({ tugas, onClose }: { tugas?: TugasDetail; onClose: () => void }) {
+export default function TugasFormModal({ tugas, onClose, defaultPenerima }: { tugas?: TugasDetail; onClose: () => void; /** Buka dalam mode "anggota tim" dengan penerima terpilih. */ defaultPenerima?: number[] }) {
   const edit = !!tugas
   const qc = useQueryClient()
   const proyek = useOptions('proyek')
   const users = useOptions('users')
   const [hariIni] = useState(() => iso(new Date()))
 
-  const [untukTim, setUntukTim] = useState(edit)
+  const [untukTim, setUntukTim] = useState(edit || !!defaultPenerima?.length)
   const [f, setF] = useState({
     judul: tugas?.judul ?? '',
     deskripsi: tugas?.deskripsi ?? '',
@@ -40,7 +40,7 @@ export default function TugasFormModal({ tugas, onClose }: { tugas?: TugasDetail
     status: tugas?.status ?? 'belum_mulai',
   })
   const [blok, setBlok] = useState(tugas?.blok_waktu ?? true)
-  const [pilih, setPilih] = useState<number[]>((tugas?.penerima ?? []).map((p) => p.id))
+  const [pilih, setPilih] = useState<number[]>(tugas ? tugas.penerima.map((p) => p.id) : (defaultPenerima ?? []))
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 

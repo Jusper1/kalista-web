@@ -1,297 +1,307 @@
 import { useMemo, useState } from 'react'
-import type { FormEvent } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { errorMessage, get, send } from '@/lib/api'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { errorMessage, get } from '@/lib/api'
 import { useAuth } from '@/auth/AuthContext'
 import { useOptions } from '@/api/options'
-import { Badge, Button, Card, ErrorBox, Field, Input, Modal, PageHeader, Select, Spinner, Textarea } from '@/components/ui'
-import { iso, jam, label, namaBulan, tgl } from '@/lib/format'
+import { Avatar, Button, ErrorBox, HeaderIconButton, PageHeader, Select, Spinner } from '@/components/ui'
+import { Icon } from '@/components/icons'
+import EventDetailModal from '@/components/EventDetailModal'
+import JadwalPerOrang from '@/components/JadwalPerOrang'
+import TimeGrid from '@/components/TimeGrid'
+import { iso, jam, namaBulan, tglPanjang } from '@/lib/format'
+import { WARNA_LIBUR, WARNA_SEMUA, addDays, kategoriEvent, mulaiMinggu, rentangTahun, warnaTim } from '@/lib/jadwal'
+import type { EventItem } from '@/lib/jadwal'
 
-interface Event {
-  id: number
-  judul: string
-  nama_jenis: string
-  warna: string | null
-  tanggal: string
-  jam_mulai: string | null
-  jam_selesai: string | null
-  mode_pelaksanaan: string
-  nama_lokasi: string | null
-  link_online: string | null
-  penyelenggara_nama: string
-  status: string
-  jumlah_peserta: number
-  jumlah_bentrok: number
-}
-
+type View = 'bulan' | 'minggu' | 'hari' | 'orang'
+const TAB: { v: View; label: string }[] = [
+  { v: 'bulan', label: 'Bulan' },
+  { v: 'minggu', label: 'Minggu' },
+  { v: 'hari', label: 'Hari' },
+  { v: 'orang', label: 'Per orang' },
+]
 const HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
 
-function EventForm({ defaultDate, onClose }: { defaultDate: string; onClose: () => void }) {
-  const qc = useQueryClient()
-  const jenis = useOptions('jenis-event')
-  const lokasi = useOptions('lokasi')
-  const proyek = useOptions('proyek')
-  const tim = useOptions('tim')
-  const users = useOptions('users')
-  const [f, setF] = useState({
-    judul: '', jenis_event_id: '', deskripsi: '', tanggal: defaultDate, jam_mulai: '09:00', jam_selesai: '10:00',
-    mode_pelaksanaan: 'offline', lokasi_id: '', link_online: '', proyek_id: '', pengingat_menit: '30',
-  })
-  const [timIds, setTimIds] = useState<number[]>([])
-  const [peserta, setPeserta] = useState<number[]>([])
-  const [err, setErr] = useState('')
-  const [bentrok, setBentrok] = useState<string[] | null>(null)
-
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
-    setF({ ...f, [k]: e.target.value })
-  const multi = (setter: (v: number[]) => void) => (e: React.ChangeEvent<HTMLSelectElement>) =>
-    setter(Array.from(e.target.selectedOptions, (o) => Number(o.value)))
-
-  const cek = useMutation({
-    mutationFn: () =>
-      send<{ peserta: { user_id: number; bentrok: boolean; jadwal_bentrok: unknown[] }[]; jumlah_bentrok: number }>(
-        'post', '/api/events/check-conflicts',
-        { tanggal: f.tanggal, jam_mulai: f.jam_mulai, jam_selesai: f.jam_selesai, user_ids: peserta },
-      ),
-    onSuccess: (r) => {
-      const nama = (id: number) => String(users.data?.find((u) => u.id === id)?.name ?? `#${id}`)
-      const list = r.peserta.filter((p) => p.bentrok).map((p) => nama(p.user_id))
-      setBentrok(list)
-    },
-    onError: (e) => setErr(errorMessage(e)),
-  })
-
-  const simpan = useMutation({
-    mutationFn: () =>
-      send('post', '/api/events', {
-        judul: f.judul,
-        jenis_event_id: Number(f.jenis_event_id),
-        deskripsi: f.deskripsi || null,
-        tanggal: f.tanggal,
-        jam_mulai: f.jam_mulai || null,
-        jam_selesai: f.jam_selesai || null,
-        mode_pelaksanaan: f.mode_pelaksanaan,
-        lokasi_id: f.lokasi_id ? Number(f.lokasi_id) : null,
-        link_online: f.link_online || null,
-        proyek_id: f.proyek_id ? Number(f.proyek_id) : null,
-        tim_ids: timIds,
-        peserta: peserta.map((id) => ({ user_id: id, peran: 'wajib' })),
-        pengingat_menit: Number(f.pengingat_menit),
-      }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['events'] })
-      onClose()
-    },
-    onError: (e) => setErr(errorMessage(e)),
-  })
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    setErr('')
-    simpan.mutate()
-  }
-
+/** Peserta ditampilkan sebagai avatar bertumpuk, sisanya "+N". */
+function Tumpuk({ nama }: { nama: string[] }) {
+  const tampil = nama.slice(0, 3)
+  const sisa = nama.length - tampil.length
   return (
-    <Modal title="Buat Event / Meeting" onClose={onClose} wide>
-      <form onSubmit={submit} className="space-y-3">
-        {err && <ErrorBox msg={err} />}
-        <Field label="Judul event"><Input value={f.judul} onChange={set('judul')} required maxLength={255} /></Field>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Jenis event">
-            <Select value={f.jenis_event_id} onChange={set('jenis_event_id')} required>
-              <option value="">— Pilih —</option>
-              {jenis.data?.map((j) => <option key={j.id} value={j.id}>{String(j.nama_jenis)}</option>)}
-            </Select>
-          </Field>
-          <Field label="Proyek">
-            <Select value={f.proyek_id} onChange={set('proyek_id')}>
-              <option value="">— Tanpa proyek —</option>
-              {proyek.data?.map((p) => <option key={p.id} value={p.id}>{String(p.nama_proyek)}</option>)}
-            </Select>
-          </Field>
-          <Field label="Tanggal"><Input type="date" value={f.tanggal} onChange={set('tanggal')} required /></Field>
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="Mulai"><Input type="time" value={f.jam_mulai} onChange={set('jam_mulai')} /></Field>
-            <Field label="Selesai"><Input type="time" value={f.jam_selesai} onChange={set('jam_selesai')} /></Field>
-          </div>
-          <Field label="Mode">
-            <Select value={f.mode_pelaksanaan} onChange={set('mode_pelaksanaan')}>
-              <option value="offline">Offline</option><option value="online">Online</option><option value="hybrid">Hybrid</option>
-            </Select>
-          </Field>
-          <Field label="Pengingat (menit sebelum)"><Input type="number" min={0} value={f.pengingat_menit} onChange={set('pengingat_menit')} /></Field>
-          {f.mode_pelaksanaan !== 'online' && (
-            <Field label="Lokasi">
-              <Select value={f.lokasi_id} onChange={set('lokasi_id')}>
-                <option value="">— Pilih lokasi —</option>
-                {lokasi.data?.map((l) => <option key={l.id} value={l.id}>{String(l.nama_lokasi)}</option>)}
-              </Select>
-            </Field>
-          )}
-          {f.mode_pelaksanaan !== 'offline' && (
-            <Field label="Link online"><Input type="url" value={f.link_online} onChange={set('link_online')} placeholder="https://meet.google.com/…" /></Field>
-          )}
-        </div>
-        <Field label="Deskripsi"><Textarea rows={2} value={f.deskripsi} onChange={set('deskripsi')} /></Field>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Undang tim" hint="Ctrl/Cmd + klik untuk pilih banyak">
-            <select multiple size={5} className="w-full rounded-lg border border-slate-300 p-2 text-sm" value={timIds.map(String)} onChange={multi(setTimIds)}>
-              {tim.data?.map((t) => <option key={t.id} value={t.id}>{String(t.nama_tim)}</option>)}
-            </select>
-          </Field>
-          <Field label="Peserta">
-            <select multiple size={5} className="w-full rounded-lg border border-slate-300 p-2 text-sm" value={peserta.map(String)} onChange={(e) => { multi(setPeserta)(e); setBentrok(null) }}>
-              {users.data?.map((u) => <option key={u.id} value={u.id}>{String(u.name)}</option>)}
-            </select>
-          </Field>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" variant="ghost" disabled={peserta.length === 0 || cek.isPending} onClick={() => cek.mutate()}>
-            Cek bentrok jadwal
-          </Button>
-          {bentrok && (bentrok.length === 0
-            ? <span className="text-sm text-emerald-700">Tidak ada bentrok.</span>
-            : <span className="text-sm text-red-600">Bentrok: {bentrok.join(', ')}</span>)}
-        </div>
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="ghost" onClick={onClose}>Batal</Button>
-          <Button disabled={simpan.isPending}>{simpan.isPending ? 'Menyimpan…' : 'Simpan event'}</Button>
-        </div>
-      </form>
-    </Modal>
-  )
-}
-
-function EventDetail({ ev, onClose, canEdit }: { ev: Event; onClose: () => void; canEdit: boolean }) {
-  const qc = useQueryClient()
-  const ubah = useMutation({
-    mutationFn: (status: string) => send('put', `/api/events/${ev.id}/status`, { status }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['events'] })
-      onClose()
-    },
-    onError: (e) => alert(errorMessage(e)),
-  })
-  return (
-    <Modal title="Detail Event" onClose={onClose}>
-      <div className="space-y-2 text-sm">
-        <div className="text-lg font-semibold">{ev.judul}</div>
-        <div className="flex gap-2"><Badge>{ev.nama_jenis}</Badge><Badge tone={ev.status}>{label(ev.status)}</Badge></div>
-        <p>{tgl(ev.tanggal)} · {jam(ev.jam_mulai)}–{jam(ev.jam_selesai)}</p>
-        <p>{label(ev.mode_pelaksanaan)}{ev.nama_lokasi ? ` · ${ev.nama_lokasi}` : ''}</p>
-        {ev.link_online && <p><a className="text-brand underline" href={ev.link_online} target="_blank" rel="noreferrer">Buka link meeting</a></p>}
-        <p>Penyelenggara: {ev.penyelenggara_nama} · {ev.jumlah_peserta} peserta{ev.jumlah_bentrok > 0 ? ` · ${ev.jumlah_bentrok} bentrok` : ''}</p>
-      </div>
-      {canEdit && ev.status === 'dijadwalkan' && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button onClick={() => ubah.mutate('selesai')}>Tandai selesai</Button>
-          <Button variant="ghost" onClick={() => ubah.mutate('dijadwal_ulang')}>Jadwal ulang</Button>
-          <Button variant="danger" onClick={() => confirm('Batalkan event ini?') && ubah.mutate('dibatalkan')}>Batalkan</Button>
-        </div>
-      )}
-    </Modal>
+    <span className="flex items-center -space-x-1.5">
+      {tampil.map((n) => (
+        <span key={n} className="rounded-full ring-2 ring-white"><Avatar nama={n} size="sm" warna /></span>
+      ))}
+      {sisa > 0 && <span className="pl-2.5 text-[11px] font-medium text-slate-500">+{sisa}</span>}
+    </span>
   )
 }
 
 export default function Penjadwalan() {
   const { can } = useAuth()
-  const today = new Date()
-  const [cursor, setCursor] = useState(new Date(today.getFullYear(), today.getMonth(), 1))
-  const [form, setForm] = useState<string | null>(null)
-  const [sel, setSel] = useState<Event | null>(null)
+  const nav = useNavigate()
+  const qc = useQueryClient()
+  const [sp, setSp] = useSearchParams()
+  const view = (['bulan', 'minggu', 'hari', 'orang'].includes(sp.get('view') ?? '') ? sp.get('view') : 'bulan') as View
+  const [cursor, setCursor] = useState(() => new Date())
+  const [timId, setTimId] = useState('')
+  const [sel, setSel] = useState<EventItem | null>(null)
+  const tim = useOptions('tim')
+  const jumlahTim = tim.data?.length ?? 0
+  const [today] = useState(() => new Date())
+  const hariIni = iso(today)
 
-  // Rentang kalender: dari Senin sebelum tanggal 1 sampai Minggu setelah akhir bulan.
-  const { start, end, days } = useMemo(() => {
-    const first = new Date(cursor)
-    const offset = (first.getDay() + 6) % 7
-    const s = new Date(first.getFullYear(), first.getMonth(), 1 - offset)
-    const last = new Date(first.getFullYear(), first.getMonth() + 1, 0)
-    const tail = 6 - ((last.getDay() + 6) % 7)
-    const e = new Date(last.getFullYear(), last.getMonth(), last.getDate() + tail)
-    const list: Date[] = []
-    for (let d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) list.push(new Date(d))
-    return { start: iso(s), end: iso(e), days: list }
-  }, [cursor])
+  const setView = (v: View) => {
+    const n = new URLSearchParams(sp)
+    n.set('view', v)
+    setSp(n, { replace: true })
+  }
+
+  // Rentang tanggal yang ditampilkan menurut tampilan aktif.
+  const { days, dari, sampai } = useMemo(() => {
+    let list: Date[]
+    if (view === 'bulan') {
+      const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1)
+      const last = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0)
+      const s = mulaiMinggu(first)
+      const e = addDays(mulaiMinggu(last), 6)
+      list = Array.from({ length: Math.round((e.getTime() - s.getTime()) / 86_400_000) + 1 }, (_, i) => addDays(s, i))
+    } else if (view === 'minggu') {
+      list = Array.from({ length: 7 }, (_, i) => addDays(mulaiMinggu(cursor), i))
+    } else if (view === 'orang') {
+      list = Array.from({ length: 5 }, (_, i) => addDays(mulaiMinggu(cursor), i))
+    } else {
+      list = [new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate())]
+    }
+    return { days: list, dari: iso(list[0]!), sampai: iso(list[list.length - 1]!) }
+  }, [view, cursor])
 
   const q = useQuery({
-    queryKey: ['events', start, end],
-    queryFn: async () => get<Event[]>('/api/events', { dari: start, sampai: end }),
+    queryKey: ['events', dari, sampai, timId],
+    queryFn: () => get<EventItem[]>('/api/events', { dari, sampai, tim_id: timId }),
   })
+  const qHariIni = useQuery({
+    queryKey: ['events', hariIni, hariIni, timId],
+    queryFn: () => get<EventItem[]>('/api/events', { dari: hariIni, sampai: hariIni, tim_id: timId }),
+  })
+  const events = useMemo(() => q.data ?? [], [q.data])
+  const agenda = (qHariIni.data ?? []).filter((e) => e.status !== 'dibatalkan').sort((a, b) => (a.jam_mulai ?? '').localeCompare(b.jam_mulai ?? ''))
+
   const byDay = useMemo(() => {
-    const m = new Map<string, Event[]>()
-    for (const e of q.data ?? []) {
-      const key = e.tanggal.slice(0, 10)
-      m.set(key, [...(m.get(key) ?? []), e])
+    const m = new Map<string, EventItem[]>()
+    for (const e of events) {
+      if (e.status === 'dibatalkan') continue
+      const k = e.tanggal.slice(0, 10)
+      m.set(k, [...(m.get(k) ?? []), e])
     }
     return m
-  }, [q.data])
-  const todayKey = iso(today)
-  const agenda = byDay.get(todayKey) ?? []
+  }, [events])
+
+  // Hitung jadwal per kategori pada periode yang sedang dilihat.
+  const kategori = useMemo(() => {
+    const periode = events.filter((e) => e.status !== 'dibatalkan' && (view !== 'bulan' || new Date(e.tanggal.slice(0, 10) + 'T00:00').getMonth() === cursor.getMonth()))
+    const hitung = new Map<string, number>()
+    for (const e of periode) {
+      const k = kategoriEvent(e, jumlahTim).nama
+      hitung.set(k, (hitung.get(k) ?? 0) + 1)
+    }
+    const baku = [
+      { nama: 'Semua Tim', warna: WARNA_SEMUA },
+      ...(tim.data ?? []).map((t) => ({ nama: String(t.nama_tim).replace(/^Tim\s+/i, ''), warna: warnaTim(String(t.nama_tim)) })),
+      { nama: 'Libur', warna: WARNA_LIBUR },
+    ]
+    const lain = [...hitung.keys()].filter((n) => !baku.some((b) => b.nama === n)).map((nama) => ({ nama, warna: WARNA_SEMUA }))
+    return [...baku, ...lain].map((k) => ({ ...k, jumlah: hitung.get(k.nama) ?? 0 }))
+  }, [events, view, cursor, tim.data, jumlahTim])
+
+  const geser = (arah: -1 | 1) => {
+    if (view === 'bulan') setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + arah, 1))
+    else if (view === 'hari') setCursor(addDays(cursor, arah))
+    else setCursor(addDays(cursor, arah * 7))
+  }
+  const judul =
+    view === 'bulan' ? `${namaBulan(cursor.getMonth())} ${cursor.getFullYear()}` :
+    view === 'hari' ? tglPanjang(cursor) :
+    rentangTahun(days[0]!, days[days.length - 1]!)
+  const bisaBuat = can('penjadwalan', 'buat')
+  const buat = (tanggal?: string) => nav(tanggal ? `/penjadwalan/baru?tanggal=${tanggal}` : '/penjadwalan/baru')
+
+  const navBtn = 'inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+
+  const kontrol = (
+    <div className="flex flex-wrap items-center gap-2.5">
+      <div className="inline-flex rounded-lg bg-slate-200/70 p-1">
+        {TAB.map((t) => (
+          <button
+            key={t.v}
+            onClick={() => setView(t.v)}
+            className={`rounded-md px-3.5 py-1.5 text-[13px] font-medium transition ${view === t.v ? 'bg-white text-brand shadow-sm ring-1 ring-brand' : 'text-slate-500 hover:text-slate-700'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <Select className="!w-auto" value={timId} onChange={(e) => setTimId(e.target.value)} aria-label="Filter tim">
+        <option value="">Semua Tim</option>
+        {tim.data?.map((t) => <option key={t.id} value={t.id}>{String(t.nama_tim)}</option>)}
+      </Select>
+      {view === 'orang' && (
+        <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white">
+          <button className="px-2.5 py-2 text-slate-500 hover:text-slate-800" onClick={() => geser(-1)} aria-label="Minggu sebelumnya"><Icon name="chevronLeft" size={15} /></button>
+          <span className="px-1.5 text-[13px] text-slate-700">{judul}</span>
+          <button className="px-2.5 py-2 text-slate-500 hover:text-slate-800" onClick={() => geser(1)} aria-label="Minggu berikutnya"><Icon name="chevronRight" size={15} /></button>
+        </div>
+      )}
+    </div>
+  )
 
   return (
-    <div className="space-y-4">
+    <div>
       <PageHeader
         title="Penjadwalan"
-        subtitle="Jadwal seluruh tim IT KUT"
-        actions={can('penjadwalan', 'buat') && <Button variant="ghost" className="!text-brand" onClick={() => setForm(todayKey)}>+ Buat Penjadwalan</Button>}
+        subtitle={<>Jadwal seluruh tim IT KUT <span className="mx-1.5 opacity-60">•</span> {tglPanjang()}</>}
+        actions={
+          <>
+            <HeaderIconButton icon="refresh" label="Segarkan" spinning={q.isFetching} onClick={() => qc.invalidateQueries({ queryKey: ['events'] })} />
+            {bisaBuat && (
+              <Button variant="light" onClick={() => buat()}>
+                <Icon name="plusCircle" size={16} /> Buat Penjadwalan
+              </Button>
+            )}
+          </>
+        }
       />
-      <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
-        <Card>
-          <div className="mb-3 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Button variant="ghost" onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))}>‹</Button>
-              <Button variant="ghost" onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1))}>›</Button>
-              <h2 className="font-semibold">{namaBulan(cursor.getMonth())} {cursor.getFullYear()}</h2>
-            </div>
-            <Button variant="ghost" onClick={() => setCursor(new Date(today.getFullYear(), today.getMonth(), 1))}>Hari ini</Button>
+
+      <div className={view === 'orang' ? '' : 'grid items-start gap-5 lg:grid-cols-[1fr_300px]'}>
+        <section className="rounded-2xl bg-slate-100/70 p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-[15px] font-semibold text-slate-800">{view === 'orang' ? 'Jadwal per orang' : 'Kalender Tim'}</h2>
+            {kontrol}
           </div>
-          {q.isError && <ErrorBox msg={errorMessage(q.error)} />}
-          {q.isLoading && <Spinner />}
-          <div className="grid grid-cols-7 overflow-hidden rounded-lg border text-xs">
-            {HARI.map((h) => <div key={h} className="bg-slate-50 p-2 text-center font-medium text-slate-500">{h}</div>)}
-            {days.map((d) => {
-              const key = iso(d)
-              const evs = byDay.get(key) ?? []
-              const inMonth = d.getMonth() === cursor.getMonth()
-              return (
-                <div
-                  key={key}
-                  onClick={() => can('penjadwalan', 'buat') && setForm(key)}
-                  className={`min-h-24 cursor-pointer border-t border-l p-1 ${inMonth ? '' : 'bg-slate-50 text-slate-400'}`}
-                >
-                  <div className={`mb-1 text-right ${key === todayKey ? 'font-bold text-brand' : ''}`}>{d.getDate()}</div>
-                  {evs.slice(0, 3).map((e) => (
+
+          {q.isError && <div className="mb-3"><ErrorBox msg={errorMessage(q.error)} /></div>}
+
+          {view === 'orang' ? (
+            <JadwalPerOrang days={days} events={events} timId={timId} onSelectEvent={setSel} hariIni={hariIni} />
+          ) : (
+            <div className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <button className={navBtn} onClick={() => geser(-1)} aria-label="Sebelumnya"><Icon name="chevronLeft" size={16} /></button>
+                  <button className={navBtn} onClick={() => geser(1)} aria-label="Berikutnya"><Icon name="chevronRight" size={16} /></button>
+                  <h3 className="ml-2 text-base font-semibold text-slate-800">{judul}</h3>
+                </div>
+                <Button variant="ghost" onClick={() => setCursor(new Date())}>Hari Ini</Button>
+              </div>
+              {q.isLoading && <Spinner />}
+
+              {view === 'bulan' && (
+                <div className="grid grid-cols-7 overflow-hidden rounded-lg border-b border-r border-slate-200 text-xs">
+                  {HARI.map((h) => <div key={h} className="border-l border-t border-slate-200 bg-slate-50/70 py-2 text-center text-slate-500">{h}</div>)}
+                  {days.map((d) => {
+                    const key = iso(d)
+                    const evs = byDay.get(key) ?? []
+                    const diBulan = d.getMonth() === cursor.getMonth()
+                    return (
+                      <div
+                        key={key}
+                        onClick={() => bisaBuat && buat(key)}
+                        className={`min-h-[104px] border-l border-t border-slate-200 p-1.5 ${bisaBuat ? 'cursor-pointer hover:bg-slate-50/70' : ''}`}
+                      >
+                        <div className="mb-1">
+                          <span className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[13px] ${key === hariIni ? 'bg-brand font-semibold text-white' : diBulan ? 'text-slate-700' : 'text-slate-300'}`}>
+                            {d.getDate()}
+                          </span>
+                        </div>
+                        <div className="space-y-1">
+                          {evs.slice(0, 2).map((e) => {
+                            const w = kategoriEvent(e, jumlahTim).warna
+                            return (
+                              <button
+                                key={e.id}
+                                onClick={(ev) => { ev.stopPropagation(); setSel(e) }}
+                                title={e.judul}
+                                className="block w-full truncate rounded px-1.5 py-0.5 text-left text-[11px] font-medium"
+                                style={{ backgroundColor: `${w}1f`, color: w, borderLeft: `3px solid ${w}` }}
+                              >
+                                {e.jam_mulai ? `${jam(e.jam_mulai)} ` : ''}{e.judul}
+                              </button>
+                            )
+                          })}
+                          {evs.length > 2 && (
+                            <button
+                              className="px-1 text-[11px] font-medium text-brand hover:underline"
+                              onClick={(ev) => { ev.stopPropagation(); setCursor(d); setView('hari') }}
+                            >
+                              +{evs.length - 2} lainnya
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+
+              {(view === 'minggu' || view === 'hari') && (
+                <TimeGrid days={days} events={events} jumlahTim={jumlahTim} hariIni={hariIni} onSelect={setSel} onKosong={bisaBuat ? buat : undefined} />
+              )}
+            </div>
+          )}
+        </section>
+
+        {view !== 'orang' && (
+          <div className="space-y-5">
+            <section className="rounded-2xl bg-slate-100/70 p-0">
+              <h2 className="mb-3 text-[15px] font-semibold text-slate-800">Agenda Hari Ini</h2>
+              <div className="space-y-3 rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70">
+                {qHariIni.isLoading && <Spinner />}
+                {qHariIni.isSuccess && agenda.length === 0 && <p className="py-6 text-center text-sm text-slate-500">Tidak ada agenda hari ini.</p>}
+                {agenda.map((e) => {
+                  const k = kategoriEvent(e, jumlahTim)
+                  const nama = (e.participants ?? []).map((p) => p.name)
+                  return (
                     <button
                       key={e.id}
-                      onClick={(ev) => { ev.stopPropagation(); setSel(e) }}
-                      className={`mb-0.5 block w-full truncate rounded px-1 py-0.5 text-left text-[11px] ${e.status === 'dibatalkan' ? 'line-through opacity-60' : ''}`}
-                      style={{ backgroundColor: `${e.warna ?? '#00797e'}22`, borderLeft: `3px solid ${e.warna ?? '#00797e'}` }}
+                      onClick={() => setSel(e)}
+                      className="block w-full rounded-lg border-l-[3px] bg-slate-50/70 p-3 text-left hover:bg-slate-50"
+                      style={{ borderColor: k.warna }}
                     >
-                      {jam(e.jam_mulai)} {e.judul}
+                      <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                        <Icon name="clock" size={13} />
+                        {e.jam_mulai ? `${jam(e.jam_mulai)} s.d. ${jam(e.jam_selesai)}` : 'Seharian'}
+                      </div>
+                      <div className="mt-1 text-[13.5px] font-semibold text-slate-800">{e.judul}</div>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
+                        <Icon name={e.nama_lokasi ? 'mapPin' : 'video'} size={13} />
+                        <span className="truncate">{e.nama_lokasi ?? (e.link_online ? 'Online' : 'Tanpa lokasi')}</span>
+                      </div>
+                      <div className="mt-2 flex items-center justify-between">
+                        <span className="rounded-md px-2 py-0.5 text-[11px] font-medium" style={{ backgroundColor: `${k.warna}1f`, color: k.warna }}>{k.nama}</span>
+                        <Tumpuk nama={nama} />
+                      </div>
                     </button>
-                  ))}
-                  {evs.length > 3 && <div className="text-[11px] text-slate-500">+{evs.length - 3} lainnya</div>}
-                </div>
-              )
-            })}
+                  )
+                })}
+              </div>
+            </section>
+
+            <section className="rounded-2xl bg-slate-100/70 p-0">
+              <h2 className="mb-3 text-[15px] font-semibold text-slate-800">Kategori Jadwal</h2>
+              <ul className="space-y-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+                {kategori.map((k) => (
+                  <li key={k.nama} className="flex items-center gap-2.5 text-[13px]">
+                    <i className="h-3 w-3 rounded-[3px]" style={{ backgroundColor: k.warna }} />
+                    <span className="flex-1 text-slate-700">{k.nama}</span>
+                    <span className="text-slate-500">{k.jumlah} jadwal</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
           </div>
-        </Card>
-        <Card>
-          <h3 className="mb-3 font-semibold">Agenda Hari Ini</h3>
-          {agenda.length === 0 && <p className="text-sm text-slate-500">Tidak ada agenda hari ini.</p>}
-          <div className="space-y-2">
-            {agenda.map((e) => (
-              <button key={e.id} onClick={() => setSel(e)} className="block w-full rounded-lg border-l-4 bg-slate-50 p-2 text-left text-sm" style={{ borderColor: e.warna ?? '#00797e' }}>
-                <div className="text-xs text-slate-500">{jam(e.jam_mulai)} – {jam(e.jam_selesai)}</div>
-                <div className="font-medium">{e.judul}</div>
-                <div className="text-xs text-slate-500">{e.nama_lokasi ?? label(e.mode_pelaksanaan)}</div>
-              </button>
-            ))}
-          </div>
-        </Card>
+        )}
       </div>
-      {form && <EventForm defaultDate={form} onClose={() => setForm(null)} />}
-      {sel && <EventDetail ev={sel} onClose={() => setSel(null)} canEdit={can('penjadwalan', 'ubah')} />}
+
+      {sel && <EventDetailModal ev={sel} onClose={() => setSel(null)} canEdit={can('penjadwalan', 'ubah')} />}
     </div>
   )
 }

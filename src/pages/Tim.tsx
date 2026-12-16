@@ -1,20 +1,18 @@
 import { useMemo, useState } from 'react'
-import { useQueries, useQuery } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { errorMessage, get, getList } from '@/lib/api'
 import { useAuth } from '@/auth/AuthContext'
-import { Avatar, Badge, Button, Card, ErrorBox, Input, Modal, PageHeader, Select, Spinner, Stat } from '@/components/ui'
-import { iso, jam, label } from '@/lib/format'
-import { AturRole } from './Modules'
+import { Avatar, Badge, Button, ErrorBox, Empty, HeaderIconButton, PageHeader, SearchInput, Select, Spinner, Stat } from '@/components/ui'
+import { Icon } from '@/components/icons'
+import RowMenu from '@/components/RowMenu'
+import TambahAnggotaModal from '@/components/TambahAnggotaModal'
+import TugasFormModal from '@/components/TugasFormModal'
+import { iso, jam, tglPanjang } from '@/lib/format'
+import { BATAS_TUGAS, STATUS_HARI } from '@/lib/jadwal'
+import type { Avail } from '@/lib/jadwal'
 import TimAnggota from './TimAnggota'
 
-interface Avail {
-  user_id: number
-  name: string
-  status: string
-  keterangan: string | null
-  jadwal: { judul: string; jam_mulai: string; jam_selesai: string }[] | null
-  sedang_meeting_sampai: string | null
-}
 interface Kary {
   id: number
   nama_karyawan: string
@@ -23,24 +21,9 @@ interface Kary {
   user_id: number | null
 }
 
+const STATE_LABEL: Record<string, string> = { tersedia: 'Tersedia', meeting: 'Sedang Meeting', wfh: 'WFH', cuti: 'Cuti', dinas: 'Site Visit' }
+
 const getAvail = (tanggal: string) => get<{ data: Avail[] }>('/api/events/availability', { tanggal }).then((r) => r.data)
-
-/** Senin–Jumat pada minggu ini. */
-function weekDays(): Date[] {
-  const now = new Date()
-  const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7))
-  return Array.from({ length: 5 }, (_, i) => new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i))
-}
-
-const CELL: Record<string, string> = {
-  kantor: 'bg-teal-100 text-teal-800',
-  wfh: 'bg-amber-100 text-amber-800',
-  dinas: 'bg-sky-100 text-sky-800',
-  cuti: 'bg-slate-200 text-slate-600',
-}
-const CELL_LABEL: Record<string, string> = { kantor: 'Kantor', wfh: 'WFH', dinas: 'Site Visit', cuti: 'Cuti' }
-
-const BATAS_TUGAS = 10 // acuan kapasitas tugas aktif per orang untuk batang di kartu
 
 function BebanTugas({ aktif }: { aktif: number }) {
   const persen = Math.min(100, (aktif / BATAS_TUGAS) * 100)
@@ -58,44 +41,17 @@ function BebanTugas({ aktif }: { aktif: number }) {
   )
 }
 
-function TambahAnggota({ onClose }: { onClose: () => void }) {
-  const q = useQuery({
-    queryKey: ['karyawan-perlu-role'],
-    queryFn: () => getList<Kary & Record<string, unknown>>('/api/karyawan', { status: 'perlu_role', per_page: 100 }),
-  })
-  const [pick, setPick] = useState<(Kary & Record<string, unknown>) | null>(null)
-  if (pick) return <AturRole row={pick} onClose={onClose} />
-  return (
-    <Modal title="Tambah Anggota" onClose={onClose}>
-      <p className="mb-3 text-sm text-slate-500">
-        Pilih karyawan (dari HRIS) yang belum punya akun Kalista, lalu tentukan role dan timnya.
-      </p>
-      {q.isLoading && <Spinner />}
-      {q.isError && <ErrorBox msg={errorMessage(q.error)} />}
-      {q.data?.data.length === 0 && <p className="text-sm text-slate-500">Semua karyawan aktif sudah punya akun.</p>}
-      <div className="max-h-80 divide-y overflow-y-auto">
-        {q.data?.data.map((k) => (
-          <button key={k.id} onClick={() => setPick(k)} className="flex w-full items-center gap-3 px-2 py-2 text-left hover:bg-slate-50">
-            <Avatar nama={k.nama_karyawan} />
-            <span>
-              <span className="block text-sm font-medium">{k.nama_karyawan}</span>
-              <span className="text-xs text-slate-500">{k.jabatan ?? '-'}</span>
-            </span>
-          </button>
-        ))}
-      </div>
-    </Modal>
-  )
-}
-
 export default function Tim() {
   const { can } = useAuth()
-  const today = iso(new Date())
+  const nav = useNavigate()
+  const qc = useQueryClient()
+  const [today] = useState(() => iso(new Date()))
   const [tim, setTim] = useState('')
   const [status, setStatus] = useState('')
   const [cari, setCari] = useState('')
   const [tambah, setTambah] = useState(false)
   const [detail, setDetail] = useState<number | null>(null)
+  const [buatUntuk, setBuatUntuk] = useState<number | null>(null)
 
   const todayQ = useQuery({ queryKey: ['availability', today], queryFn: () => getAvail(today) })
   // Data karyawan hanya untuk jabatan/tim; bila tidak punya akses, kartu tetap tampil tanpa info itu.
@@ -104,150 +60,158 @@ export default function Tim() {
     queryFn: () => getList<Kary>('/api/karyawan', { status: 'aktif', per_page: 100 }),
     retry: false,
   })
-    // Jumlah tugas aktif semua anggota dalam satu request.
-  const bebanQ = useQuery({
-    queryKey: ['tim-beban'],
-    queryFn: () => get<{ user_id: number; aktif: number }[]>('/api/tim/beban'),
-    retry: false,
-  })
+  // Jumlah tugas aktif semua anggota dalam satu request.
+  const bebanQ = useQuery({ queryKey: ['tim-beban'], queryFn: () => get<{ user_id: number; aktif: number }[]>('/api/tim/beban'), retry: false })
   const beban = useMemo(() => new Map((bebanQ.data ?? []).map((b) => [b.user_id, b.aktif])), [bebanQ.data])
-  const days = useMemo(weekDays, [])
-  const week = useQueries({
-    queries: days.map((d) => ({ queryKey: ['availability', iso(d)], queryFn: () => getAvail(iso(d)) })),
-  })
 
   const byUser = useMemo(() => new Map((karyQ.data?.data ?? []).filter((k) => k.user_id).map((k) => [k.user_id!, k])), [karyQ.data])
   const members = (todayQ.data ?? []).map((a) => {
     const k = byUser.get(a.user_id)
     const state = a.sedang_meeting_sampai ? 'meeting' : a.status === 'kantor' ? 'tersedia' : a.status
-    return { ...a, jabatan: k?.jabatan ?? null, tim: k?.nama_tim ?? 'Tanpa tim', state }
+    // baris info: meeting berjalan > keterangan > jadwal berikutnya > status hari ini
+    const berjalan = a.jadwal?.find((j) => j.jam_selesai.slice(0, 5) === a.sedang_meeting_sampai?.slice(0, 5))
+    let info: string
+    if (a.sedang_meeting_sampai) info = `${berjalan?.judul ?? 'Meeting'} s.d. ${jam(a.sedang_meeting_sampai)}`
+    else if (a.keterangan) info = a.keterangan
+    else if (a.status !== 'kantor') info = `${STATUS_HARI[a.status] ?? a.status} hari ini`
+    else if (a.jadwal?.length) info = `${jam(a.jadwal[0]!.jam_mulai)} · ${a.jadwal[0]!.judul}`
+    else info = 'Tidak ada jadwal hari ini'
+    return { ...a, jabatan: k?.jabatan ?? null, tim: k?.nama_tim ?? 'Tanpa tim', state, info }
   })
   const timList = [...new Set(members.map((m) => m.tim))].sort()
-  const rows = members.filter(
-    (m) => (!tim || m.tim === tim) && (!status || m.state === status) && (!cari || (m.name + (m.jabatan ?? '')).toLowerCase().includes(cari.toLowerCase())),
-  )
+  const q = cari.trim().toLowerCase()
+  const rows = members.filter((m) => (!tim || m.tim === tim) && (!status || m.state === status) && (!q || `${m.name} ${m.jabatan ?? ''}`.toLowerCase().includes(q)))
   const count = (f: (s: string) => boolean) => members.filter((m) => f(m.state)).length
+  const dipilih = members.find((m) => m.user_id === detail)
+
+  const pill = (aktif: boolean) =>
+    `inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition ${aktif ? 'bg-brand text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`
 
   return (
-    <div className="space-y-4">
+    <div>
       <PageHeader
         title="Manajemen Tim"
-        subtitle={`Tim IT KUT, ${members.length} anggota`}
+        subtitle={<>Tim IT KUT, {members.length} anggota <span className="mx-1.5 opacity-60">•</span> {tglPanjang()}</>}
         actions={
-          can('data_karyawan', 'ubah') && (
-            <Button variant="ghost" className="!text-brand" onClick={() => setTambah(true)}>+ Tambah Anggota</Button>
-          )
+          <>
+            <HeaderIconButton
+              icon="refresh"
+              label="Segarkan"
+              spinning={todayQ.isFetching}
+              onClick={() => ['availability', 'tim-beban', 'karyawan-tim'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }))}
+            />
+            {can('data_karyawan', 'ubah') && (
+              <Button variant="light" onClick={() => setTambah(true)}>
+                <Icon name="plusCircle" size={16} /> Tambah Anggota
+              </Button>
+            )}
+          </>
         }
       />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Total Anggota" value={members.length} />
-        <Stat label="Tersedia" value={count((s) => s === 'tersedia')} />
-        <Stat label="Sedang Meeting / Event" value={count((s) => s === 'meeting')} />
-        <Stat label="WFH atau Cuti" value={count((s) => s === 'wfh' || s === 'cuti')} />
+      <div className="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat icon="users" label="Total Anggota" value={members.length} />
+        <Stat icon="userCheck" label="Tersedia" value={count((s) => s === 'tersedia')} />
+        <Stat icon="loader" label="Sedang Meeting / Event" value={count((s) => s === 'meeting')} />
+        <Stat icon="home" label="WFH atau Cuti" value={count((s) => s === 'wfh' || s === 'cuti')} />
       </div>
 
-      <Card>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">Anggota Tim</h2>
-          <div className="flex gap-2">
-            <Input className="!w-56" placeholder="Cari nama atau jabatan…" value={cari} onChange={(e) => setCari(e.target.value)} />
-            <Select className="!w-auto" value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="">Semua status</option>
-              <option value="tersedia">Tersedia</option>
-              <option value="meeting">Sedang meeting</option>
-              <option value="wfh">WFH</option>
-              <option value="dinas">Site visit</option>
-              <option value="cuti">Cuti</option>
-            </Select>
+      <section className="rounded-2xl bg-slate-100/70 p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-[15px] font-semibold text-slate-800">Anggota Tim</h2>
+          <Select className="!w-auto" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter status">
+            <option value="">Semua Status</option>
+            <option value="tersedia">Tersedia</option>
+            <option value="meeting">Sedang meeting</option>
+            <option value="wfh">WFH</option>
+            <option value="dinas">Site visit</option>
+            <option value="cuti">Cuti</option>
+          </Select>
+        </div>
+
+        <div className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              {['', ...timList].map((t) => {
+                const n = t ? members.filter((m) => m.tim === t).length : members.length
+                const on = tim === t
+                return (
+                  <button key={t || 'semua'} onClick={() => setTim(t)} className={pill(on)}>
+                    {t ? t.replace(/^Tim\s+/i, '') : 'Semua'}
+                    <span className={`rounded-full px-1.5 text-[11px] ${on ? 'bg-white/25' : 'bg-white text-slate-500'}`}>{n}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <SearchInput className="w-64" placeholder="Cari nama atau jabatan…" value={cari} onChange={(e) => setCari(e.target.value)} />
+          </div>
+
+          {todayQ.isLoading && <Spinner />}
+          {todayQ.isError && <ErrorBox msg={errorMessage(todayQ.error)} />}
+
+          {todayQ.isSuccess && rows.length === 0 && (
+            q ? (
+              <Empty icon="searchX" title="Anggota tidak ditemukan">
+                <span>Tidak ada anggota dengan nama atau jabatan “{cari.trim()}”. Coba kata kunci lain atau hapus filter.</span>
+                <div className="mt-4"><Button variant="ghost" onClick={() => { setCari(''); setTim(''); setStatus('') }}>Hapus Pencarian</Button></div>
+              </Empty>
+            ) : (
+              <Empty icon="users" title="Belum ada anggota">Tidak ada anggota yang cocok dengan filter ini.</Empty>
+            )
+          )}
+
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {rows.map((m) => {
+              const aksi = [
+                { label: 'Lihat tugas', icon: 'clipboardList' as const, onClick: () => setDetail(m.user_id) },
+                ...(can('tugas_saya', 'buat') ? [{ label: `Buat tugas untuk ${m.name.split(/\s+/)[0]}`, icon: 'plusCircle' as const, onClick: () => setBuatUntuk(m.user_id) }] : []),
+                { label: 'Lihat jadwal', icon: 'calendarClock' as const, onClick: () => nav('/penjadwalan?view=orang') },
+              ]
+              return (
+                <div
+                  key={m.user_id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setDetail(m.user_id)}
+                  onKeyDown={(e) => e.key === 'Enter' && setDetail(m.user_id)}
+                  className={`cursor-pointer rounded-xl border p-4 transition hover:shadow-sm ${detail === m.user_id ? 'border-brand ring-1 ring-brand' : 'border-slate-200 hover:border-brand/60'}`}
+                >
+                  <div className="flex items-start gap-3">
+                    <Avatar nama={m.name} size="lg" warna />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-semibold text-slate-800">{m.name}</div>
+                      <div className="truncate text-xs text-slate-500">{m.jabatan ?? '—'}</div>
+                    </div>
+                    <RowMenu items={aksi} label={`Aksi ${m.name}`} />
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-md border border-slate-200 px-2 py-0.5 text-xs text-slate-600">{m.tim.replace(/^Tim\s+/i, '')}</span>
+                    <Badge tone={m.state} dot>{STATE_LABEL[m.state] ?? m.state}</Badge>
+                  </div>
+                  <div className="mt-3 flex items-center gap-1.5 text-xs text-slate-500">
+                    <Icon name={m.state === 'meeting' ? 'clock' : 'mapPin'} size={13} />
+                    <span className="truncate">{m.info}</span>
+                  </div>
+                  <BebanTugas aktif={beban.get(m.user_id) ?? 0} />
+                  <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-[13px] font-medium text-brand">
+                    <span>Lihat tugas</span>
+                    <Icon name="arrowLeft" size={15} className="rotate-180" />
+                  </div>
+                </div>
+              )
+            })}
           </div>
         </div>
-        <div className="mb-4 flex flex-wrap gap-2">
-          {['', ...timList].map((t) => (
-            <button
-              key={t || 'semua'}
-              onClick={() => setTim(t)}
-              className={`rounded-full px-3 py-1 text-xs ${tim === t ? 'bg-brand text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-            >
-              {t || 'Semua'} <span className="opacity-70">{t ? members.filter((m) => m.tim === t).length : members.length}</span>
-            </button>
-          ))}
-        </div>
-        {todayQ.isLoading && <Spinner />}
-        {todayQ.isError && <ErrorBox msg={errorMessage(todayQ.error)} />}
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {rows.map((m) => (
-            <div key={m.user_id} role="button" tabIndex={0} onClick={() => setDetail(m.user_id)} onKeyDown={(e) => e.key === 'Enter' && setDetail(m.user_id)} className="cursor-pointer rounded-xl border p-3 transition hover:border-brand hover:shadow-sm">
-              <div className="flex items-center gap-2">
-                <Avatar nama={m.name} />
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-semibold">{m.name}</div>
-                  <div className="truncate text-xs text-slate-500">{m.jabatan ?? '—'}</div>
-                </div>
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-                <Badge>{m.tim}</Badge>
-                {m.state === 'meeting' ? (
-                  <Badge tone="dijadwalkan">Sedang meeting</Badge>
-                ) : m.state === 'tersedia' ? (
-                  <Badge tone="selesai">Tersedia</Badge>
-                ) : (
-                  <Badge tone="sedang">{CELL_LABEL[m.state] ?? label(m.state)}</Badge>
-                )}
-              </div>
-              <div className="mt-2 text-xs text-slate-500">
-                {m.sedang_meeting_sampai
-                  ? `Sedang meeting sampai ${jam(m.sedang_meeting_sampai)}`
-                  : m.jadwal?.length
-                    ? `${jam(m.jadwal[0]!.jam_mulai)} · ${m.jadwal[0]!.judul}`
-                    : m.keterangan ?? 'Tidak ada jadwal hari ini'}
-              </div>
-                            <BebanTugas aktif={beban.get(m.user_id) ?? 0} />
-              <div className="mt-3 flex items-center justify-between border-t pt-2 text-xs font-medium text-brand">
-                <span>Lihat tugas</span>
-                <span aria-hidden>›</span>
-              </div>
-            </div>
-          ))}
-        </div>
-        {!todayQ.isLoading && rows.length === 0 && <p className="p-6 text-center text-sm text-slate-500">Tidak ada anggota yang cocok.</p>}
-      </Card>
+      </section>
 
-      <Card>
-        <h2 className="mb-3 font-semibold">Availability Minggu Ini</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead>
-              <tr className="text-left text-slate-500">
-                <th className="px-2 py-2">Anggota</th>
-                {days.map((d) => (
-                  <th key={iso(d)} className="px-2 py-2 text-center font-medium">
-                    {d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short' })}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {members.map((m) => (
-                <tr key={m.user_id} className="border-t">
-                  <td className="px-2 py-2"><button className="flex items-center gap-2 hover:text-brand hover:underline" onClick={() => setDetail(m.user_id)}><Avatar nama={m.name} />{m.name}</button></td>
-                  {week.map((w, i) => {
-                    const st = w.data?.find((a) => a.user_id === m.user_id)?.status
-                    return (
-                      <td key={i} className="px-1 py-1.5 text-center">
-                        <span className={`block rounded-md px-2 py-1 text-xs ${st ? CELL[st] ?? 'bg-slate-100' : 'bg-slate-50 text-slate-300'}`}>
-                          {st ? CELL_LABEL[st] ?? label(st) : '…'}
-                        </span>
-                      </td>
-                    )
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
-      {tambah && <TambahAnggota onClose={() => setTambah(false)} />}
-      {detail !== null && <TimAnggota userId={detail} onClose={() => setDetail(null)} />}
+      {tambah && <TambahAnggotaModal onClose={() => setTambah(false)} />}
+      {buatUntuk !== null && <TugasFormModal defaultPenerima={[buatUntuk]} onClose={() => setBuatUntuk(null)} />}
+      {detail !== null && (
+        <TimAnggota
+          userId={detail}
+          status={dipilih ? { state: dipilih.state, teks: dipilih.state === 'meeting' ? `Sedang meeting sampai ${jam(dipilih.sedang_meeting_sampai)}` : dipilih.info === 'Tidak ada jadwal hari ini' ? STATE_LABEL[dipilih.state] ?? dipilih.state : dipilih.info } : undefined}
+          onClose={() => setDetail(null)}
+        />
+      )}
     </div>
   )
 }
