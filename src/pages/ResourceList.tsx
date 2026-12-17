@@ -20,16 +20,14 @@ interface Props {
   title: string
   subtitle?: string
   menu: string
-  endpoint: string // contoh: /api/lokasi
+  endpoint: string
   columns: Column[]
   searchable?: boolean
   deletable?: boolean
   rowKey?: string
   onRowClick?: (row: Row) => void
   actions?: ReactNode
-  /** Jika diisi, muncul tombol Tambah dan Ubah. */
   form?: { fields: FieldDef[]; createLabel: string; entity: string }
-  /** Tombol tambahan di tiap baris. */
   rowActions?: (row: Row) => ReactNode
 }
 
@@ -39,7 +37,6 @@ export const fmt = {
   bool: (k: string, ya = 'Ya', tidak = 'Tidak') => (r: Row) => (r[k] ? ya : tidak),
 }
 
-/** Daftar generik: cari, paginasi, tambah, ubah, hapus. */
 export default function ResourceList(p: Props) {
   const { can } = useAuth()
   const qc = useQueryClient()

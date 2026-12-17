@@ -9,7 +9,6 @@ export interface SearchOption {
   sub?: string
 }
 
-/** Dropdown dengan kolom cari (pilih satu). Tampilan mengikuti <Select> biasa. */
 export default function SearchSelect({
   options,
   value,

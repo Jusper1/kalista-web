@@ -36,7 +36,6 @@ function InfoBaris({ k, v }: { k: string; v: React.ReactNode }) {
   )
 }
 
-/** Ubah satu baris riwayat status jadi entri timeline yang mudah dibaca. */
 function entri(r: Riwayat): { ikon: IconName; judul: string; hijau?: boolean } {
   if (!r.status_lama) return { ikon: 'plusCircle', judul: 'Tugas dibuat' }
   if (r.status_baru === 'selesai') return { ikon: 'checkCircle', judul: 'Ditandai selesai', hijau: true }

@@ -6,7 +6,6 @@ import { NotifItem } from '@/components/NotificationBell'
 import { PRATINJAU_NOTIFIKASI, contohNotif } from '@/lib/notif'
 import type { Notif } from '@/lib/notif'
 
-/** Daftar lengkap notifikasi (tujuan tautan "Lihat semua notifikasi" di lonceng). */
 export default function Notifikasi() {
   const qc = useQueryClient()
   const [page, setPage] = useState(1)

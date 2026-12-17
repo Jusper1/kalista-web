@@ -40,7 +40,6 @@ const GAYA: Record<Kind, string> = {
 
 const getAvail = (tanggal: string) => get<{ data: Avail[] }>('/api/events/availability', { tanggal }).then((r) => r.data)
 
-/** Jadwal per orang untuk satu minggu kerja: tugas, event, dan hari tidak tersedia. */
 export default function JadwalPerOrang({
   days,
   events,

@@ -71,13 +71,11 @@ function clean(params?: Params) {
   return Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v != null))
 }
 
-/** GET yang mengembalikan isi `data`. */
 export async function get<T>(url: string, params?: Params): Promise<T> {
   const r = await api.get(url, { params: clean(params) })
   return r.data.data as T
 }
 
-/** GET list; mendukung response array biasa maupun paginated. */
 export async function getList<T>(url: string, params?: Params): Promise<Paged<T>> {
   const r = await api.get(url, { params: clean(params) })
   const body = r.data as { data: T[] | null; meta?: Paged<T>['meta'] }
@@ -105,7 +103,6 @@ export async function fetchBlob(url: string): Promise<Blob> {
   return r.data as Blob
 }
 
-/** Unduh file (butuh header Authorization, jadi tidak bisa memakai <a href> langsung). */
 export async function download(url: string, fallbackName: string) {
   const r = await api.get(url, { responseType: 'blob' })
   const cd = (r.headers['content-disposition'] as string | undefined) ?? ''

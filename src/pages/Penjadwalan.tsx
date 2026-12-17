@@ -22,7 +22,6 @@ const TAB: { v: View; label: string }[] = [
 ]
 const HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
 
-/** Peserta ditampilkan sebagai avatar bertumpuk, sisanya "+N". */
 function Tumpuk({ nama }: { nama: string[] }) {
   const tampil = nama.slice(0, 3)
   const sisa = nama.length - tampil.length
@@ -56,7 +55,6 @@ export default function Penjadwalan() {
     setSp(n, { replace: true })
   }
 
-  // Rentang tanggal yang ditampilkan menurut tampilan aktif.
   const { days, dari, sampai } = useMemo(() => {
     let list: Date[]
     if (view === 'bulan') {
@@ -96,7 +94,6 @@ export default function Penjadwalan() {
     return m
   }, [events])
 
-  // Hitung jadwal per kategori pada periode yang sedang dilihat.
   const kategori = useMemo(() => {
     const periode = events.filter((e) => e.status !== 'dibatalkan' && (view !== 'bulan' || new Date(e.tanggal.slice(0, 10) + 'T00:00').getMonth() === cursor.getMonth()))
     const hitung = new Map<string, number>()

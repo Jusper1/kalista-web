@@ -1,5 +1,3 @@
-/** Tipe & konstanta bersama untuk halaman Tugas Saya / Tugas Selesai / form tugas. */
-
 export interface Penerima {
   id: number
   name: string
@@ -26,7 +24,6 @@ export interface Riwayat {
   status_baru: string | null
   diubah_oleh: string | null
   waktu: string
-  /** Diisi backend bila fitur catatan update sudah ditambahkan. */
   catatan?: string | null
 }
 

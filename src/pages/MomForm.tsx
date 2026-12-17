@@ -11,7 +11,6 @@ interface EventLite { id: number; judul: string; tanggal: string; jam_mulai: str
 interface EventDetail extends EventLite { participants: { id: number; name: string }[] | null }
 interface Keputusan { keputusan: string; pic_id: string; tenggat: string }
 
-/** Dipakai untuk "Buat MoM" (/mom/baru) dan "Ubah MoM" (/mom/:id/ubah). */
 export default function MomForm() {
   const { id } = useParams()
   const mom = useQuery({ queryKey: ['mom', id], queryFn: () => get<MomData>(`/api/mom/${id}`), enabled: !!id })
@@ -47,7 +46,6 @@ function MomFormBody({ mom }: { mom?: MomData }) {
       sampai: iso(new Date(Date.now() + 7 * 864e5)),
     }),
   })
-  // Saat mengubah MoM yang belum punya data kehadiran, daftar peserta diambil dari event-nya.
   const momTanpaPeserta = editing && (mom?.peserta ?? []).length === 0
   const eventUntukPeserta = editing ? String(mom?.event_id ?? '') : eventId
   const detail = useQuery({

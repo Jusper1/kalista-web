@@ -17,7 +17,6 @@ export function Button({
     primary: 'bg-brand text-white hover:bg-brand-dark',
     ghost: 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
     danger: 'bg-red-600 text-white hover:bg-red-700',
-    /** Tombol putih di atas header hijau. */
     light: 'bg-white text-brand hover:bg-brand-soft',
   }[variant]
   return <button className={`${base} ${v} ${className}`} {...p} />
@@ -47,7 +46,6 @@ export function PageHeader({
   )
 }
 
-/** Tombol ikon persegi putih untuk header (mis. refresh). */
 export function HeaderIconButton({ icon, label, spinning, ...p }: { icon: IconName; label: string; spinning?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
@@ -105,15 +103,16 @@ const tones: Record<string, string> = {
   ditolak: 'bg-red-100 text-red-700',
   perlu_revisi: 'bg-orange-100 text-orange-700',
   dijadwal_ulang: 'bg-orange-100 text-orange-700',
-  // jenis tugas
   development: 'bg-blue-100 text-blue-700',
   bug_fixing: 'bg-red-100 text-red-700',
   lainnya: 'bg-slate-100 text-slate-600',
-  // ketepatan tugas selesai
   tepat_waktu: 'bg-[#d6efec] text-[#00666b]',
   lebih_cepat: 'bg-[#d6efec] text-[#00666b]',
   telat: 'bg-amber-100 text-amber-700',
-  // status ketersediaan anggota tim
+  berjalan: 'bg-blue-100 text-blue-700',
+  sesuai_jadwal: 'bg-[#d6efec] text-[#00666b]',
+  mendekati: 'bg-amber-100 text-amber-700',
+  persiapan: 'bg-slate-100 text-slate-600',
   tersedia: 'bg-[#d6efec] text-[#00666b]',
   meeting: 'bg-blue-100 text-blue-700',
   wfh: 'bg-amber-100 text-amber-700',
@@ -135,6 +134,11 @@ const dots: Record<string, string> = {
   tepat_waktu: 'bg-brand',
   lebih_cepat: 'bg-brand',
   telat: 'bg-amber-500',
+  berjalan: 'bg-blue-500',
+  sesuai_jadwal: 'bg-brand',
+  mendekati: 'bg-amber-500',
+  draft: 'bg-slate-400',
+  persiapan: 'bg-slate-400',
   tersedia: 'bg-brand',
   meeting: 'bg-blue-500',
   wfh: 'bg-amber-500',
@@ -142,7 +146,6 @@ const dots: Record<string, string> = {
   dinas: 'bg-sky-500',
 }
 
-/** `dot` menambah titik berwarna di depan teks (gaya pill pada tabel). */
 export function Badge({ children, tone, dot }: { children: ReactNode; tone?: string; dot?: boolean }) {
   const cls = (tone && tones[tone]) || 'bg-slate-100 text-slate-600'
   const dotCls = (tone && dots[tone]) || 'bg-slate-400'
@@ -162,7 +165,6 @@ export function ErrorBox({ msg }: { msg: string }) {
   return <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{msg}</div>
 }
 
-/** Keadaan kosong. Dengan `icon` + `title` tampil seperti desain (lingkaran ikon + judul tebal). */
 export function Empty({ children = 'Belum ada data.', icon, title }: { children?: ReactNode; icon?: IconName; title?: string }) {
   if (!icon && !title) return <div className="p-8 text-center text-sm text-slate-500">{children}</div>
   return (
@@ -194,7 +196,6 @@ export const Textarea = (p: TextareaHTMLAttributes<HTMLTextAreaElement>) => (
   <textarea {...p} className={`${inputCls} ${p.className ?? ''}`} />
 )
 
-/** Input pencarian dengan ikon kaca pembesar di kanan. */
 export function SearchInput({ className = '', ...p }: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <div className={`relative ${className}`}>
@@ -219,7 +220,6 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
   )
 }
 
-/** Kotak info (biru) / peringatan (kuning) / galat (merah) di dalam form. */
 export function Notice({ tone = 'info', icon, children }: { tone?: 'info' | 'warning' | 'danger'; icon?: IconName; children: ReactNode }) {
   const cls = {
     info: 'bg-blue-50 text-blue-800',
@@ -246,7 +246,6 @@ export function Modal({
   subtitle?: string
   onClose: () => void
   children: ReactNode
-  /** Bilah aksi di bawah (dipisah garis). Tanpa ini, tombol diletakkan sendiri di dalam children. */
   footer?: ReactNode
   wide?: boolean
 }) {
@@ -298,9 +297,7 @@ export function Pagination({
 }: {
   meta?: { page: number; per_page: number; total: number }
   onPage: (p: number) => void
-  /** Kata benda di akhir teks, mis. "tugas aktif". */
   unit?: string
-  /** Ganti seluruh teks di kiri (mis. bila perlu menyebut periode). */
   text?: string
 }) {
   if (!meta || meta.total === 0) return null

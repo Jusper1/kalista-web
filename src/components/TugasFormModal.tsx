@@ -17,11 +17,7 @@ interface Periksa {
   peringatan: { pesan: string; mengenai_deadline: boolean }[]
 }
 
-/**
- * Modal "Buat Tugas" (tanpa `tugas`) dan "Ubah Tugas" (dengan `tugas`).
- * Hak ubah tetap dicek backend: hanya pemberi tugas atau admin yang boleh mengubah isi tugas.
- */
-export default function TugasFormModal({ tugas, onClose, defaultPenerima }: { tugas?: TugasDetail; onClose: () => void; /** Buka dalam mode "anggota tim" dengan penerima terpilih. */ defaultPenerima?: number[] }) {
+export default function TugasFormModal({ tugas, onClose, defaultPenerima }: { tugas?: TugasDetail; onClose: () => void; defaultPenerima?: number[] }) {
   const edit = !!tugas
   const qc = useQueryClient()
   const proyek = useOptions('proyek')
@@ -48,7 +44,6 @@ export default function TugasFormModal({ tugas, onClose, defaultPenerima }: { tu
     const v = e.target.value
     setF((p) => {
       const n = { ...p, [k]: v }
-      // jaga urutan tanggal: deadline tidak boleh sebelum mulai
       if (k === 'tanggal_mulai' && n.deadline && v > n.deadline) n.deadline = v
       return n
     })

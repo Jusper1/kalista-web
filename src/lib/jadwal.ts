@@ -1,4 +1,3 @@
-/** Tipe & helper bersama untuk Penjadwalan dan Manajemen Tim. */
 import { iso } from './format'
 
 export interface EventPeserta {
@@ -57,8 +56,6 @@ export interface Avail {
 
 export const STATUS_HARI: Record<string, string> = { kantor: 'Kantor', wfh: 'WFH', dinas: 'Site visit', cuti: 'Cuti', sakit: 'Sakit' }
 
-// ───────── kategori jadwal (warna per tim) ─────────
-
 export const WARNA_SEMUA = '#00797e'
 export const WARNA_LIBUR = '#dc2626'
 const WARNA_TIM_TETAP: Record<string, string> = { iot: '#2563eb', business: '#b7791f', developer: '#7c3aed' }
@@ -77,14 +74,12 @@ export function kategoriEvent(e: EventItem, jumlahTim: number): { nama: string; 
   return { nama: t.map((x) => x.nama_tim.replace(/^Tim\s+/i, '')).join(' + '), warna: warnaTim(t[0]!.nama_tim) }
 }
 
-// ───────── tanggal & jam ─────────
 
 export const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
-export const mulaiMinggu = (d: Date) => addDays(d, -((d.getDay() + 6) % 7)) // Senin
+export const mulaiMinggu = (d: Date) => addDays(d, -((d.getDay() + 6) % 7))
 export const menitDari = (s: string | null | undefined) => (s ? Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5)) : null)
 export const hariSingkat = (d: Date) => d.toLocaleDateString('id-ID', { weekday: 'short' })
 
-/** "2026-12-07" + "2026-12-11" -> "7 sampai 11 Des 2026" */
 export function rentangTahun(a: Date, b: Date): string {
   const bln = (d: Date) => d.toLocaleDateString('id-ID', { month: 'short' })
   if (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()) return `${a.getDate()} sampai ${b.getDate()} ${bln(b)} ${b.getFullYear()}`
@@ -93,13 +88,11 @@ export function rentangTahun(a: Date, b: Date): string {
 
 export const kunciHari = iso
 
-/** Opsi jam tiap 15 menit (06:00–21:45) untuk dropdown waktu. */
 export const OPSI_JAM = Array.from({ length: 64 }, (_, i) => {
   const m = 6 * 60 + i * 15
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 })
 
-/** Susun item berinterval ke "lajur" agar tidak bertumpuk (packing greedy). */
 export function aturLajur<T extends { start: number; end: number }>(items: T[]): (T & { lane: number })[] {
   const lastEnd: number[] = []
   return [...items]
@@ -112,5 +105,4 @@ export function aturLajur<T extends { start: number; end: number }>(items: T[]):
     })
 }
 
-/** Acuan kapasitas tugas aktif per orang (batang beban di kartu & panel anggota). */
 export const BATAS_TUGAS = 10

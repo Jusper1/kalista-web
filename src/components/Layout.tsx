@@ -27,7 +27,6 @@ export default function Layout() {
     else groups.push({ grup: a.grup, items: [a] })
   }
 
-  // Judul di top bar = menu dengan path terpanjang yang cocok dengan URL saat ini.
   const aktif = [...visible]
     .sort((a, b) => MENU_PATH[b.kode_menu]!.length - MENU_PATH[a.kode_menu]!.length)
     .find((a) => pathname === MENU_PATH[a.kode_menu] || pathname.startsWith(MENU_PATH[a.kode_menu]! + '/'))

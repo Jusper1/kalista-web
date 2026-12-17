@@ -20,7 +20,6 @@ function Item({ icon, label, onClick, danger, soon }: { icon: IconName; label: s
   )
 }
 
-/** Menu profil di pojok kanan atas: avatar + panah, dropdown berisi akun & keluar. */
 export default function UserMenu() {
   const { me, logout } = useAuth()
   const nav = useNavigate()

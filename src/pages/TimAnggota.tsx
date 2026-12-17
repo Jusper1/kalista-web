@@ -205,7 +205,6 @@ export default function TimAnggota({ userId, status, onClose }: { userId: number
         )}
       </aside>
     </div>
-    {/* modal di luar backdrop agar klik overlay modal tidak ikut menutup panel */}
     {update && <TugasUpdateModal taskId={update} onClose={() => setUpdate(null)} />}
     {ubah && <TaskEditModal taskId={ubah} onClose={() => setUbah(null)} />}
     {buat && <TugasFormModal defaultPenerima={[userId]} onClose={() => setBuat(false)} />}

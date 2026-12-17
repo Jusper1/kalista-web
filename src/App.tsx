@@ -26,7 +26,6 @@ import { JenisEvent, Karyawan, Lokasi, Mom, Proyek, Role } from '@/pages/Modules
 
 const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
 
-/** Arahkan "/" ke menu pertama yang boleh dilihat user. */
 function Home() {
   const { me } = useAuth()
   const first = me?.akses.find((a) => a.lihat && MENU_PATH[a.kode_menu])
@@ -63,6 +62,7 @@ export default function App() {
                   <Route path="/project" element={<ProjectList />} />
                   <Route path="/project/baru" element={<ProjectForm />} />
                   <Route path="/project/:id" element={<ProjectDetail />} />
+                  <Route path="/project/:id/ubah" element={<ProjectForm />} />
                 </>)}
                 {guarded('mom', <>
                   <Route path="/mom" element={<Mom />} />

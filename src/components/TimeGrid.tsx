@@ -5,7 +5,6 @@ import type { EventItem } from '@/lib/jadwal'
 
 const TINGGI_JAM = 52
 
-/** Bagi event yang bertabrakan waktu ke beberapa kolom sejajar. */
 function tataKolom(evs: EventItem[]) {
   const items = evs
     .map((e) => ({ e, s: menitDari(e.jam_mulai)!, f: Math.max(menitDari(e.jam_selesai) ?? 0, menitDari(e.jam_mulai)! + 30) }))
@@ -33,7 +32,6 @@ function tataKolom(evs: EventItem[]) {
   return out
 }
 
-/** Tampilan per jam untuk Minggu (banyak hari) dan Hari (satu hari). */
 export default function TimeGrid({
   days,
   events,

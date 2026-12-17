@@ -13,7 +13,6 @@ interface Kary {
   nik?: string | null
 }
 
-/** Tambah anggota: pilih karyawan (HRIS) yang belum punya akun Kalista, tentukan role dan tim. */
 export default function TambahAnggotaModal({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient()
   const kary = useQuery({

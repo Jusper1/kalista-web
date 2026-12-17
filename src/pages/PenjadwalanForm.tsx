@@ -55,7 +55,6 @@ function Segmen({ value, onChange, opsi }: { value: string; onChange: (v: string
   )
 }
 
-/** Halaman Buat / Ubah Event: 5 langkah di kiri, pratinjau kalender di kanan. */
 export default function PenjadwalanForm() {
   const { id } = useParams()
   const edit = !!id
@@ -79,7 +78,6 @@ function Form({ ev, defaultTanggal, onDone, meId }: { ev?: EventItem; defaultTan
   const users = useOptions('users')
   const jumlahTim = tim.data?.length ?? 0
 
-  // jumlah anggota & jabatan bersifat pelengkap: bila tak punya akses, kartu/daftar tetap tampil tanpa info itu.
   const timDetail = useQuery({ queryKey: ['tim-list'], queryFn: () => get<{ id: number; jumlah_anggota: number }[]>('/api/tim'), retry: false })
   const kary = useQuery({
     queryKey: ['karyawan-jabatan'],
@@ -133,7 +131,6 @@ function Form({ ev, defaultTanggal, onDone, meId }: { ev?: EventItem; defaultTan
     })
   }
 
-  // Kategori Tim = pintasan untuk memilih tim terdampak.
   const semuaId = (tim.data ?? []).map((t) => t.id)
   const kategori = jumlahTim > 0 && timIds.length === jumlahTim ? 'all' : timIds.length === 1 ? String(timIds[0]) : 'kustom'
   const ubahKategori = (v: string) => setTimIds(v === 'all' ? semuaId : v === 'kustom' || v === '' ? timIds : [Number(v)])
@@ -151,7 +148,6 @@ function Form({ ev, defaultTanggal, onDone, meId }: { ev?: EventItem; defaultTan
   })
   const bentrok = useMemo(() => new Map((bentrokQ.data?.peserta ?? []).filter((p) => p.bentrok).map((p) => [p.user_id, p.jadwal_bentrok?.[0] ?? 'Jadwal lain'])), [bentrokQ.data])
 
-  // Pratinjau: event lain pada tanggal yang sama + event mendatang.
   const hariQ = useQuery({ queryKey: ['events', f.tanggal, f.tanggal, ''], queryFn: () => get<EventItem[]>('/api/events', { dari: f.tanggal, sampai: f.tanggal }), enabled: !!f.tanggal })
   const [{ hariIni, depan }] = useState(() => ({ hariIni: iso(new Date()), depan: iso(new Date(Date.now() + 21 * 86_400_000)) }))
   const mendatangQ = useQuery({ queryKey: ['events', hariIni, depan, ''], queryFn: () => get<EventItem[]>('/api/events', { dari: hariIni, sampai: depan }) })
@@ -198,7 +194,6 @@ function Form({ ev, defaultTanggal, onDone, meId }: { ev?: EventItem; defaultTan
   }
   const namaUser = (uid: number) => String(users.data?.find((u) => u.id === uid)?.name ?? `#${uid}`)
 
-  // Pratinjau timeline
   const mulaiJam = Math.min(8, ...lain.map((e) => Math.floor(menitDari(e.jam_mulai)! / 60)), Math.floor((menitDari(f.jam_mulai) ?? 480) / 60))
   const akhirJam = Math.max(17, ...lain.map((e) => Math.ceil((menitDari(e.jam_selesai) ?? 0) / 60)), Math.ceil((menitDari(f.jam_selesai) ?? 0) / 60))
   const TJ = 38

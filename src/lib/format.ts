@@ -4,7 +4,6 @@ const BULAN_PANJANG = [
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
 ]
 
-/** "2026-12-04" -> "4 Des 2026" */
 export function tgl(s?: string | null): string {
   if (!s) return '-'
   const [y, m, d] = s.slice(0, 10).split('-').map(Number)
@@ -32,19 +31,16 @@ export function inisial(nama: string): string {
 
 export const label = (s: string) => s.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
 
-/** Date -> "Jumat, 4 Desember 2026" */
 export function tglPanjang(d: Date = new Date()): string {
   return d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 }
 
-/** "2026-11-27T16:40:00" / "2026-11-27 16:40:00" -> "27 Nov 2026, 16.40" */
 export function tglJam(s?: string | null): string {
   if (!s) return '-'
   const t = s.replace(' ', 'T')
   return `${tgl(t)}, ${t.slice(11, 16).replace(':', '.')}`
 }
 
-/** Waktu relatif singkat: "5 menit lalu", "1 jam lalu", "Kemarin", "2 hari lalu". */
 export function lalu(s: string, now: Date = new Date()): string {
   const d = new Date(s.replace(' ', 'T'))
   if (Number.isNaN(d.getTime())) return ''
@@ -59,7 +55,6 @@ export function lalu(s: string, now: Date = new Date()): string {
   return tgl(s)
 }
 
-/** Selisih hari kalender antara dua tanggal "YYYY-MM-DD" (b - a). */
 export function selisihHari(a: string, b: string): number {
   const p = (s: string) => {
     const [y, m, d] = s.slice(0, 10).split('-').map(Number)
@@ -68,7 +63,6 @@ export function selisihHari(a: string, b: string): number {
   return Math.round((p(b) - p(a)) / 86_400_000)
 }
 
-/** "2026-12-07","2026-12-10" -> "7 sampai 10 Des"; beda bulan -> "28 Nov sampai 2 Des"; sama -> "7 Des". */
 export function rentangTgl(a: string, b: string): string {
   const [ya, ma, da] = a.slice(0, 10).split('-').map(Number)
   const [yb, mb, db] = b.slice(0, 10).split('-').map(Number)
@@ -78,7 +72,6 @@ export function rentangTgl(a: string, b: string): string {
   return `${da} ${BULAN[ma! - 1]} sampai ${db} ${BULAN[mb! - 1]}`
 }
 
-/** ["Dimas Erlangga","Ifan Ramadhan"] -> "Dimas dan Ifan" */
 export function namaDepanGabung(names: string[]): string {
   const f = names.map((n) => n.trim().split(/\s+/)[0] ?? n)
   if (f.length <= 1) return f[0] ?? ''
@@ -86,7 +79,6 @@ export function namaDepanGabung(names: string[]): string {
   return `${f.slice(0, -1).join(', ')}, dan ${f[f.length - 1]}`
 }
 
-/** "2026-11-28" -> "28 Nov" (tanpa tahun, untuk kolom tabel yang padat). */
 export function tglSingkat(s?: string | null): string {
   if (!s) return '-'
   const [, m, d] = s.slice(0, 10).split('-').map(Number)

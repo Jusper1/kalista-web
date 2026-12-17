@@ -38,7 +38,7 @@ export default function WfhForm() {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [createdId, setCreatedId] = useState<number | null>(null)
-  const uploaded = useRef(0) // jumlah file baru yang sudah terunggah (aman untuk coba ulang)
+  const uploaded = useRef(0)
   const loaded = useRef(false)
 
   const tugas = useQuery({
@@ -50,7 +50,6 @@ export default function WfhForm() {
   const riwayat = useQuery({ queryKey: ['wfh-riwayat'], queryFn: () => getList<WfhRow>('/api/wfh', { per_page: 5 }) })
   const detail = useQuery({ queryKey: ['wfh', editId], queryFn: () => get<Detail>(`/api/wfh/${editId}`), enabled: !!editId })
 
-  // Isi form dari laporan yang sedang diedit (sekali saja).
   useEffect(() => {
     const d = detail.data
     if (!d || loaded.current) return

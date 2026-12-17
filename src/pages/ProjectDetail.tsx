@@ -1,64 +1,61 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { download, errorMessage, get, send, upload } from '@/lib/api'
 import { useAuth } from '@/auth/AuthContext'
-import { Avatar, Badge, Button, Card, ErrorBox, PageHeader, Select, Spinner, Stat } from '@/components/ui'
-import { EditProjectModal, PhaseModal } from '@/components/ProjectModals'
-import { STATUS_PHASE } from '@/components/projectConst'
-import type { PhaseData, ProyekData } from '@/components/ProjectModals'
-import { label, tgl } from '@/lib/format'
+import { Avatar, Badge, Button, ErrorBox, HeaderIconButton, PageHeader, Select, Spinner, Stat } from '@/components/ui'
+import { Icon } from '@/components/icons'
+import { PhaseModal } from '@/components/ProjectModals'
+import type { PhaseData } from '@/components/ProjectModals'
+import PhaseMatrix from '@/components/PhaseMatrix'
+import ProjectTimeline from '@/components/ProjectTimeline'
+import { iso, tgl, tglPanjang } from '@/lib/format'
+import { STATUS_PHASE_LABEL, STATUS_PROYEK_LABEL, anggotaUnik, hariAntara, statusTampil, ukuranFile } from '@/lib/project'
+import type { Phase, ProyekDetail } from '@/lib/project'
 
-interface Material {
-  id: number
-  nama_file: string
-  ukuran: number
-  nama_pengunggah: string | null
-}
-interface Detail extends ProyekData {
-  kode_proyek: string
-  pic_nama: string | null
-  progres: number
-  phases: (PhaseData & { id: number })[] | null
-  materials: Material[] | null
+function Panel({ judul, aksi, children, className = '' }: { judul: string; aksi?: React.ReactNode; children: React.ReactNode; className?: string }) {
+  return (
+    <section className={`rounded-2xl bg-slate-100/70 p-5 ${className}`}>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="text-[15px] font-semibold text-slate-800">{judul}</h2>
+        {aksi}
+      </div>
+      <div className="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">{children}</div>
+    </section>
+  )
 }
 
-const ukuran = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`)
+function Baris({ k, children }: { k: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-2 text-[13px]">
+      <span className="text-slate-500">{k}</span>
+      <span className="min-w-0 text-right font-semibold text-slate-800">{children}</span>
+    </div>
+  )
+}
 
 export default function ProjectDetail() {
   const { id } = useParams()
+  const nav = useNavigate()
   const { can } = useAuth()
   const qc = useQueryClient()
   const key = ['project', id]
-  const [editProyek, setEditProyek] = useState(false)
   const [phaseForm, setPhaseForm] = useState<PhaseData | 'new' | null>(null)
   const [msg, setMsg] = useState('')
+  const [hariIni] = useState(() => iso(new Date()))
 
-  const q = useQuery({ queryKey: key, queryFn: () => get<Detail>(`/api/projects/${id}`) })
+  const q = useQuery({ queryKey: key, queryFn: () => get<ProyekDetail>(`/api/projects/${id}`) })
   const refresh = () => {
     qc.invalidateQueries({ queryKey: key })
     qc.invalidateQueries({ queryKey: ['project-list'] })
   }
   const fail = (e: unknown) => setMsg(errorMessage(e))
 
-  const up = useMutation({
-    mutationFn: (f: File) => upload(`/api/projects/${id}/materials`, 'file', f),
-    onSuccess: refresh,
-    onError: fail,
-  })
-  const delMat = useMutation({
-    mutationFn: (mid: number) => send('delete', `/api/projects/${id}/materials/${mid}`),
-    onSuccess: refresh,
-    onError: fail,
-  })
-  const delPhase = useMutation({
-    mutationFn: (pid: number) => send('delete', `/api/projects/${id}/phases/${pid}`),
-    onSuccess: refresh,
-    onError: fail,
-  })
-  // Ganti status fase langsung dari daftar, tanpa membuka form.
-  const setStatus = useMutation({
-    mutationFn: ({ p, status }: { p: PhaseData; status: string }) =>
+  const up = useMutation({ mutationFn: (f: File) => upload(`/api/projects/${id}/materials`, 'file', f), onSuccess: refresh, onError: fail })
+  const delMat = useMutation({ mutationFn: (mid: number) => send('delete', `/api/projects/${id}/materials/${mid}`), onSuccess: refresh, onError: fail })
+  const delPhase = useMutation({ mutationFn: (pid: number) => send('delete', `/api/projects/${id}/phases/${pid}`), onSuccess: refresh, onError: fail })
+  const setStatusPhase = useMutation({
+    mutationFn: ({ p, status }: { p: Phase; status: string }) =>
       send('put', `/api/projects/${id}/phases/${p.id}`, {
         urutan: p.urutan,
         nama_phase: p.nama_phase,
@@ -70,6 +67,17 @@ export default function ProjectDetail() {
     onSuccess: refresh,
     onError: fail,
   })
+  const setStatusProyek = useMutation({
+    mutationFn: (status: string) => {
+      const d = q.data!
+      return send('put', `/api/projects/${id}`, {
+        nama_proyek: d.nama_proyek, klien_unit: d.klien_unit, deskripsi: d.deskripsi, pic_id: d.pic_id,
+        tanggal_mulai: d.tanggal_mulai?.slice(0, 10) ?? null, tanggal_selesai: d.tanggal_selesai?.slice(0, 10) ?? null, status,
+      })
+    },
+    onSuccess: refresh,
+    onError: fail,
+  })
 
   if (q.isLoading) return <Spinner />
   if (q.isError || !q.data) return <ErrorBox msg={errorMessage(q.error)} />
@@ -77,120 +85,101 @@ export default function ProjectDetail() {
   const phases = d.phases ?? []
   const canEdit = can('manajemen_project', 'ubah')
   const nextUrutan = Math.max(0, ...phases.map((p) => p.urutan)) + 1
-  const anggotaUnik = new Set(phases.flatMap((p) => (p.anggota ?? []).map((a) => a.user_id))).size
+  const berjalan = phases.filter((p) => p.status === 'berjalan').length
+  const sisa = d.tanggal_selesai ? hariAntara(hariIni, d.tanggal_selesai) : null
+  const st = statusTampil(d, hariIni)
+
+  const aksiPhase = (p: Phase) => [
+    ...(['belum_mulai', 'berjalan', 'selesai'] as const)
+      .filter((s) => s !== p.status)
+      .map((s) => ({ label: `Tandai ${STATUS_PHASE_LABEL[s].toLowerCase()}`, icon: (s === 'selesai' ? 'checkCircle' : s === 'berjalan' ? 'play' : 'refresh') as 'checkCircle', onClick: () => setStatusPhase.mutate({ p, status: s }) })),
+    { label: 'Ubah phase', icon: 'edit' as const, onClick: () => setPhaseForm(p as unknown as PhaseData) },
+    ...(can('manajemen_project', 'hapus') ? [{ label: 'Hapus phase', icon: 'trash' as const, danger: true, onClick: () => confirm(`Hapus phase ${p.urutan}?`) && delPhase.mutate(p.id) }] : []),
+  ]
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader
         title={d.nama_proyek}
-        subtitle={`${d.kode_proyek} · ${d.klien_unit ?? 'Tanpa klien'}`}
+        subtitle={<>{d.klien_unit ?? 'Tanpa klien'}{d.pic_nama ? `, PM ${d.pic_nama}` : ''} <span className="mx-1.5 opacity-60">•</span> {tglPanjang()}</>}
         actions={
           <>
-            {canEdit && <Button variant="ghost" className="!text-brand" onClick={() => setEditProyek(true)}>Ubah Project</Button>}
-            <Link to="/project" className="rounded-lg bg-white/15 px-3 py-2 text-sm hover:bg-white/25">‹ Kembali</Link>
+            <HeaderIconButton icon="refresh" label="Segarkan" spinning={q.isFetching} onClick={refresh} />
+            <Button variant="light" onClick={() => nav('/project')}><Icon name="arrowLeft" size={16} /> Daftar</Button>
+            {canEdit && <Button variant="light" onClick={() => nav(`/project/${d.id}/ubah`)}><Icon name="edit" size={16} /> Edit project</Button>}
           </>
         }
       />
       {msg && <ErrorBox msg={msg} />}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Progres" value={`${d.progres}%`} />
-        <Stat label="Fase" value={`${phases.filter((p) => p.status === 'selesai').length} / ${phases.length} selesai`} />
-        <Stat label="Anggota" value={anggotaUnik} />
-        <Stat label="Status" value={label(d.status)} />
+        <Stat icon="pieChart" label="Progres" value={`${d.progres}%`} />
+        <Stat icon="layers" label="Phase berjalan" value={`${berjalan} dari ${phases.length}`} />
+        <Stat icon="users" label="Anggota" value={anggotaUnik(phases).size} />
+        <Stat icon="calendar" label="Sisa waktu" value={sisa == null ? '—' : sisa >= 0 ? `${sisa} hari` : `Lewat ${-sisa} hari`} tone={sisa != null && sisa < 0 ? 'danger' : 'default'} />
       </div>
 
-      <Card>
-        <h3 className="mb-3 font-semibold">Informasi Project</h3>
-        <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-          <div><dt className="text-xs text-slate-500">Project manager</dt><dd className="mt-0.5">{d.pic_nama ? <span className="flex items-center gap-1.5"><Avatar nama={d.pic_nama} />{d.pic_nama}</span> : '—'}</dd></div>
-          <div><dt className="text-xs text-slate-500">Klien atau unit</dt><dd className="mt-0.5">{d.klien_unit ?? '—'}</dd></div>
-          <div><dt className="text-xs text-slate-500">Mulai</dt><dd className="mt-0.5">{tgl(d.tanggal_mulai)}</dd></div>
-          <div><dt className="text-xs text-slate-500">Target selesai</dt><dd className="mt-0.5">{tgl(d.tanggal_selesai)}</dd></div>
-        </dl>
-        <div className="mt-4">
-          <div className="text-xs text-slate-500">Deskripsi</div>
-          <p className="mt-0.5 whitespace-pre-line text-sm">{d.deskripsi || 'Belum ada deskripsi.'}</p>
-        </div>
-        <div className="mt-4 h-2 rounded bg-slate-100"><div className="h-2 rounded bg-brand" style={{ width: `${d.progres}%` }} /></div>
-        <p className="mt-1 text-xs text-slate-500">Progres dihitung otomatis dari fase yang berstatus selesai.</p>
-      </Card>
+      <div className="grid items-start gap-5 lg:grid-cols-[1fr_340px]">
+        <Panel judul="Timeline phase">
+          <div className="p-4"><ProjectTimeline phases={phases} hariIni={hariIni} /></div>
+        </Panel>
 
-      <Card>
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="font-semibold">Fase Proyek</h3>
-          {can('manajemen_project', 'buat') && <Button variant="ghost" onClick={() => setPhaseForm('new')}>+ Tambah fase</Button>}
-        </div>
-        {phases.length === 0 && <p className="text-sm text-slate-500">Belum ada fase.</p>}
-        <div className="space-y-3">
-          {phases.map((p) => (
-            <div key={p.id} className="rounded-lg border p-3 text-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="font-medium">{p.urutan}. {p.nama_phase}</div>
-                <div className="flex items-center gap-3">
-                  {canEdit ? (
-                    <Select
-                      className="!w-auto !py-1 text-xs"
-                      value={p.status}
-                      disabled={setStatus.isPending}
-                      onChange={(e) => setStatus.mutate({ p, status: e.target.value })}
-                      aria-label="Status fase"
-                    >
-                      {STATUS_PHASE.map((s) => <option key={s} value={s}>{label(s)}</option>)}
-                    </Select>
-                  ) : (
-                    <Badge tone={p.status === 'berjalan' ? 'dikerjakan' : p.status}>{label(p.status)}</Badge>
-                  )}
-                  {canEdit && <button className="text-xs text-brand hover:underline" onClick={() => setPhaseForm(p)}>Ubah</button>}
-                  {can('manajemen_project', 'hapus') && (
-                    <button className="text-xs text-red-600 hover:underline" onClick={() => confirm('Hapus fase ini?') && delPhase.mutate(p.id)}>Hapus</button>
-                  )}
-                </div>
-              </div>
-              <div className="text-xs text-slate-500">{tgl(p.tanggal_mulai)} – {tgl(p.tanggal_selesai)}</div>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {(p.anggota ?? []).length === 0 && <span className="text-xs text-slate-400">Belum ada anggota</span>}
-                {(p.anggota ?? []).map((a) => (
-                  <span key={`${a.user_id}-${a.peran}`} className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 py-0.5 pl-0.5 pr-2 text-xs">
-                    <Avatar nama={a.nama} />{a.nama}<span className="text-slate-500">· {a.peran}</span>
-                  </span>
-                ))}
-              </div>
+        <div className="space-y-5">
+          <Panel judul="Info project">
+            <div className="divide-y divide-slate-100 px-4 py-2">
+              <Baris k="Project manager">{d.pic_nama ? <span className="inline-flex items-center gap-2"><Avatar nama={d.pic_nama} size="sm" warna />{d.pic_nama}</span> : '—'}</Baris>
+              <Baris k="Klien">{d.klien_unit ?? '—'}</Baris>
+              <Baris k="Mulai">{tgl(d.tanggal_mulai)}</Baris>
+              <Baris k="Target selesai">{tgl(d.tanggal_selesai)}</Baris>
+              <Baris k="Status">
+                {canEdit ? (
+                  <Select className="!w-auto !py-1 text-[13px]" value={d.status} disabled={setStatusProyek.isPending} onChange={(e) => setStatusProyek.mutate(e.target.value)} aria-label="Status project">
+                    {Object.entries(STATUS_PROYEK_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </Select>
+                ) : <Badge tone={st.tone} dot>{st.label}</Badge>}
+              </Baris>
             </div>
-          ))}
-        </div>
-      </Card>
+            {d.deskripsi && <p className="whitespace-pre-line border-t border-slate-100 px-4 py-3 text-[13px] text-slate-600">{d.deskripsi}</p>}
+          </Panel>
 
-      <Card>
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="font-semibold">Materi</h3>
-          {can('manajemen_project', 'buat') && (
-            <label className="cursor-pointer rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">
-              {up.isPending ? 'Mengunggah…' : '+ Unggah materi'}
-              <input type="file" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) up.mutate(f); e.target.value = '' }} />
-            </label>
-          )}
+          <Panel
+            judul="Materi project"
+            aksi={can('manajemen_project', 'buat') && (
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[13px] font-medium text-brand hover:bg-slate-50">
+                <Icon name="upload" size={14} /> {up.isPending ? 'Mengunggah…' : 'Unggah'}
+                <input type="file" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) up.mutate(f); e.target.value = '' }} />
+              </label>
+            )}
+          >
+            <ul className="space-y-2 p-3">
+              {(d.materials ?? []).length === 0 && <li className="py-6 text-center text-[13px] text-slate-500">Belum ada materi.</li>}
+              {(d.materials ?? []).map((m) => (
+                <li key={m.id} className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2.5">
+                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#d6efec] text-brand"><Icon name="fileText" size={16} /></span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[13px] font-semibold text-slate-800">{m.nama_file}</div>
+                    <div className="break-words text-xs text-slate-500">{ukuranFile(m.ukuran)}{m.nama_pengunggah ? `, diunggah ${m.nama_pengunggah}` : ''}{m.created_at ? `, ${tgl(m.created_at)}` : ''}</div>
+                  </div>
+                  <button className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-brand" aria-label={`Unduh ${m.nama_file}`} onClick={() => download(`/api/projects/${id}/materials/${m.id}/download`, m.nama_file).catch(fail)}><Icon name="download" size={16} /></button>
+                  {can('manajemen_project', 'hapus') && <button className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-red-600" aria-label={`Hapus ${m.nama_file}`} onClick={() => confirm('Hapus materi ini?') && delMat.mutate(m.id)}><Icon name="trash" size={16} /></button>}
+                </li>
+              ))}
+            </ul>
+          </Panel>
         </div>
-        {(d.materials ?? []).length === 0 && <p className="text-sm text-slate-500">Belum ada materi.</p>}
-        {(d.materials ?? []).map((m) => (
-          <div key={m.id} className="flex items-center justify-between border-t py-2 text-sm">
-            <span>{m.nama_file} <span className="text-xs text-slate-400">({ukuran(m.ukuran)}{m.nama_pengunggah ? ` · ${m.nama_pengunggah}` : ''})</span></span>
-            <span className="flex items-center gap-3">
-              <Button variant="ghost" onClick={() => download(`/api/projects/${id}/materials/${m.id}/download`, m.nama_file).catch(fail)}>Unduh</Button>
-              {can('manajemen_project', 'hapus') && <button className="text-xs text-red-600 hover:underline" onClick={() => confirm('Hapus materi ini?') && delMat.mutate(m.id)}>Hapus</button>}
-            </span>
-          </div>
-        ))}
-      </Card>
+      </div>
 
-      {editProyek && <EditProjectModal proyek={d} onClose={() => setEditProyek(false)} />}
+      <Panel
+        judul="Tim per phase"
+        aksi={can('manajemen_project', 'buat') && (
+          <button className="inline-flex items-center gap-1 text-[13px] font-medium text-brand hover:underline" onClick={() => setPhaseForm('new')}><Icon name="plus" size={14} /> Tambah phase</button>
+        )}
+      >
+        <PhaseMatrix phases={phases} aksi={canEdit ? aksiPhase : undefined} />
+      </Panel>
+
       {phaseForm && (
-        <PhaseModal
-          proyekId={d.id}
-          phase={phaseForm === 'new' ? undefined : phaseForm}
-          nextUrutan={nextUrutan}
-          onClose={() => setPhaseForm(null)}
-        />
+        <PhaseModal proyekId={d.id} phase={phaseForm === 'new' ? undefined : phaseForm} nextUrutan={nextUrutan} onClose={() => setPhaseForm(null)} />
       )}
     </div>
   )

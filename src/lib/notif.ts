@@ -11,10 +11,7 @@ export interface Notif {
   ref_id?: number | null
 }
 
-/**
- * MODE PRATINJAU DESAIN: selama backend notifikasi belum terisi (daftar kosong atau API belum siap),
- * lonceng menampilkan contoh data seperti di desain. Ubah ke `false` bila sudah tidak diperlukan.
- */
+
 export const PRATINJAU_NOTIFIKASI = true
 
 const menit = (n: number) => new Date(Date.now() - n * 60_000).toISOString().slice(0, 19).replace('T', ' ')

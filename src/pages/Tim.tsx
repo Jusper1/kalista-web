@@ -54,13 +54,11 @@ export default function Tim() {
   const [buatUntuk, setBuatUntuk] = useState<number | null>(null)
 
   const todayQ = useQuery({ queryKey: ['availability', today], queryFn: () => getAvail(today) })
-  // Data karyawan hanya untuk jabatan/tim; bila tidak punya akses, kartu tetap tampil tanpa info itu.
   const karyQ = useQuery({
     queryKey: ['karyawan-tim'],
     queryFn: () => getList<Kary>('/api/karyawan', { status: 'aktif', per_page: 100 }),
     retry: false,
   })
-  // Jumlah tugas aktif semua anggota dalam satu request.
   const bebanQ = useQuery({ queryKey: ['tim-beban'], queryFn: () => get<{ user_id: number; aktif: number }[]>('/api/tim/beban'), retry: false })
   const beban = useMemo(() => new Map((bebanQ.data ?? []).map((b) => [b.user_id, b.aktif])), [bebanQ.data])
 
@@ -68,7 +66,6 @@ export default function Tim() {
   const members = (todayQ.data ?? []).map((a) => {
     const k = byUser.get(a.user_id)
     const state = a.sedang_meeting_sampai ? 'meeting' : a.status === 'kantor' ? 'tersedia' : a.status
-    // baris info: meeting berjalan > keterangan > jadwal berikutnya > status hari ini
     const berjalan = a.jadwal?.find((j) => j.jam_selesai.slice(0, 5) === a.sedang_meeting_sampai?.slice(0, 5))
     let info: string
     if (a.sedang_meeting_sampai) info = `${berjalan?.judul ?? 'Meeting'} s.d. ${jam(a.sedang_meeting_sampai)}`

@@ -30,7 +30,6 @@ function useSubtitle(ekstra: string) {
   )
 }
 
-/** Sel "Diberikan oleh": avatar inisial + nama. */
 function Orang({ nama, saya, namaSaya }: { nama: string; saya: boolean; namaSaya: string }) {
   return (
     <span className="inline-flex items-center gap-2">
@@ -41,8 +40,6 @@ function Orang({ nama, saya, namaSaya }: { nama: string; saya: boolean; namaSaya
 }
 
 const TH = 'px-4 py-3 text-xs font-medium text-slate-500'
-
-// ───────────────────────── Tugas Saya ─────────────────────────
 
 type ModalState = { t: 'buat' } | { t: 'update'; id: number } | { t: 'ubah'; id: number } | null
 
@@ -60,7 +57,6 @@ export default function TugasSaya() {
   const [modal, setModal] = useState<ModalState>(null)
   const subtitle = useSubtitle('')
 
-  // pencarian global di top bar (?q=) mengisi kolom cari halaman ini
   const [qUrlLama, setQUrlLama] = useState(qUrl)
   if (qUrl !== qUrlLama) {
     setQUrlLama(qUrl)
@@ -219,9 +215,6 @@ export default function TugasSaya() {
   )
 }
 
-// ───────────────────────── Tugas Selesai ─────────────────────────
-
-/** 12 bulan terakhir (termasuk bulan ini) untuk dropdown "Bulan". */
 function daftarBulan() {
   const now = new Date()
   return Array.from({ length: 12 }, (_, i) => {
@@ -258,7 +251,6 @@ export function TugasSelesai() {
   const data = list.data?.data ?? []
   const reset = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage(1) }
 
-  // dropdown Bulan menyala hanya bila rentang tanggal persis satu bulan penuh
   const bulanAktif = bulanList.find((b) => b.dari === dari && b.sampai === sampai)
   const periodeTeks = bulanAktif ? `di ${bulanAktif.label}` : 'pada periode ini'
 

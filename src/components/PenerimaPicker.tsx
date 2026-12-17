@@ -14,12 +14,16 @@ export default function PenerimaPicker({
   onChange,
   aktif,
   max = 20,
+  placeholder,
+  emptyPlaceholder,
 }: {
   users: User[]
   value: number[]
   onChange: (ids: number[]) => void
   aktif?: Record<number, number>
   max?: number
+  placeholder?: string
+  emptyPlaceholder?: string
 }) {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
@@ -85,7 +89,7 @@ export default function PenerimaPicker({
               if (kandidat[0]) tambah(kandidat[0].id)
             } else if (e.key === 'Backspace' && !q && value.length) hapus(value[value.length - 1]!)
           }}
-          placeholder={value.length >= max ? `Maksimal ${max} anggota` : 'Tambah anggota…'}
+          placeholder={value.length >= max ? `Maksimal ${max} anggota` : value.length === 0 ? (emptyPlaceholder ?? placeholder ?? 'Tambah anggota…') : (placeholder ?? 'Tambah anggota…')}
           disabled={value.length >= max}
           className="min-w-[8rem] flex-1 bg-transparent py-1 text-sm outline-none placeholder:text-slate-400"
         />
