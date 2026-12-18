@@ -24,3 +24,68 @@ select:not([multiple]) {
 
 .kal-scroll::-webkit-scrollbar { width: 6px; }
 .kal-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 9999px; }
+/* ── Kalista MoM & WFH workspace refresh ─────────────────────────────── */
+.mom-page,.wfh-page{color:#18383d}
+.mom-page .rounded-xl.bg-linear-to-r,.wfh-page .rounded-xl.bg-linear-to-r{
+  min-height:76px;padding:17px 22px;border-radius:13px;background:linear-gradient(105deg,#004b54 0%,#087f83 100%);box-shadow:0 5px 14px rgba(0,73,80,.12)
+}
+.mom-page .rounded-xl.bg-linear-to-r h1,.wfh-page .rounded-xl.bg-linear-to-r h1{font-size:16px;font-weight:700;letter-spacing:.01em}
+.mom-page .rounded-xl.bg-linear-to-r p,.wfh-page .rounded-xl.bg-linear-to-r p{font-size:11px;opacity:.85;margin-top:4px}
+.mom-page .rounded-xl.bg-linear-to-r a,.wfh-page .rounded-xl.bg-linear-to-r a{background:#fff;color:#00777b;border-radius:7px;padding:8px 13px;font-weight:600}
+.mom-page .rounded-xl.bg-linear-to-r button,.wfh-page .rounded-xl.bg-linear-to-r button{border-radius:7px;font-weight:600}
+.mom-page .rounded-xl.bg-white.p-4,.wfh-page .rounded-xl.bg-white.p-4{border:1px solid #e4ecee;border-radius:12px;box-shadow:0 2px 8px rgba(21,61,67,.035);padding:18px}
+.mom-page h2,.wfh-page h2,.wfh-page h3{color:#17454a;font-size:14px;font-weight:700;letter-spacing:.005em}
+.mom-page table,.wfh-page table{border-collapse:separate;border-spacing:0;width:100%;font-size:12px}
+.mom-page thead th,.wfh-page thead th{background:#f4f8f8;color:#60777b;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.045em;padding:11px 12px;white-space:nowrap}
+.mom-page tbody td,.wfh-page tbody td{padding:11px 12px;border-bottom:1px solid #edf1f2;vertical-align:middle}
+.mom-page tbody tr:hover,.wfh-page tbody tr:hover{background:#f7fbfb}
+.mom-page input,.mom-page select,.mom-page textarea,.wfh-page input,.wfh-page select,.wfh-page textarea{border-color:#dce7e8;border-radius:7px;background-color:#fff;font-size:12px;min-height:36px}
+.mom-page textarea,.wfh-page textarea{min-height:72px}
+.mom-page label>span:first-child,.wfh-page label>span:first-child{font-size:11px;color:#456267;font-weight:650}
+.mom-page .bg-slate-50,.wfh-page .bg-slate-50{background:#f5f9f9}
+.mom-page .border-t,.wfh-page .border-t{border-color:#eaf0f1}
+.mom-page .text-slate-500,.wfh-page .text-slate-500{color:#73878a}
+.mom-page .text-brand,.wfh-page .text-brand{color:#007a7e}
+.mom-page .bg-brand,.wfh-page .bg-brand{background:#007a7e}
+.mom-page .shadow-sm,.wfh-page .shadow-sm{box-shadow:0 2px 8px rgba(21,61,67,.035)}
+.mom-page .rounded-lg.border,.wfh-page .rounded-lg.border,.wfh-page .rounded-xl.border{border-color:#dfe9ea;border-radius:9px}
+.mom-page button,.wfh-page button{transition:all .16s ease}
+.mom-page button:focus-visible,.wfh-page button:focus-visible,.mom-page input:focus,.wfh-page input:focus{outline:2px solid #9dd8d6;outline-offset:1px}
+/* Summary tiles and compact controls */
+.wfh-list .grid.gap-4.sm\:grid-cols-2.lg\:grid-cols-4>div{border:1px solid #e2ebec;border-radius:11px;box-shadow:0 2px 8px rgba(21,61,67,.035);padding:16px 18px}
+.wfh-list .grid.gap-4.sm\:grid-cols-2.lg\:grid-cols-4>div>div:last-child{font-size:25px;color:#075c63;font-weight:700}
+.wfh-list .rounded-xl.bg-white.p-4 h2{margin-bottom:14px}
+.wfh-list .rounded-xl.bg-white.p-4 .mb-3.flex{padding:10px;background:#f6f9f9;border-radius:9px}
+.wfh-list .rounded-xl.bg-white.p-4 .mb-3.flex>*{max-width:220px}
+/* WFH form: balanced two-column form and activity cards */
+.wfh-form .lg\:grid-cols-\[1fr_300px\]{align-items:start;gap:18px}
+.wfh-form .space-y-4>.rounded-xl.bg-white.p-4{padding:20px}
+.wfh-form .space-y-2.rounded-xl.border{background:#fbfdfd;padding:14px}
+.wfh-form label.block.cursor-pointer{border-color:#9dcfcd;background:#f1fafa;border-radius:10px;min-height:100px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:#08777b;font-weight:600}
+.wfh-form .h-fit{position:sticky;top:18px}
+.wfh-form .h-fit a{border-radius:8px;padding:10px 8px}
+.wfh-form .flex.justify-end.gap-2{border-top:1px solid #e6eeee;padding-top:14px}
+/* MoM form and detail */
+.mom-form form,.mom-form{max-width:100%}
+.mom-form .space-y-3>h2,.mom-form .space-y-3>.flex.items-center h2{padding-bottom:9px;border-bottom:1px solid #edf1f2}
+.mom-form .grid.gap-2.rounded-lg.border{background:#fbfdfd}
+.mom-detail .grid.gap-4.text-sm.sm\:grid-cols-4>div{padding:12px 14px;border-radius:9px;background:#f6fafa;border:1px solid #e7efef}
+.mom-detail .grid.gap-4.text-sm.sm\:grid-cols-4>div>div:first-child{font-size:10px;text-transform:uppercase;letter-spacing:.04em;font-weight:700}
+.mom-detail .grid.gap-4.text-sm.sm\:grid-cols-4>div>div:last-child{font-size:13px;font-weight:650;color:#234e52}
+/* WFH detail document preview */
+.wfh-detail .lg\:grid-cols-\[1fr_320px\]{align-items:start;gap:18px}
+.wfh-detail .space-y-4.\!p-6{border:1px solid #e0e9ea;box-shadow:0 3px 12px rgba(20,60,65,.045)}
+.wfh-detail .space-y-4.\!p-6>.text-center{padding:7px 0 14px;border-bottom:1px solid #edf1f2}
+.wfh-detail .space-y-4.\!p-6>.text-center h2{font-size:19px;margin-top:4px}
+.wfh-detail .grid.gap-2.rounded-lg{border:1px solid #e6eeee;background:#f7fafa}
+.wfh-detail .space-y-4>.rounded-xl.bg-white.p-4{padding:17px}
+@media(max-width:768px){.mom-page .rounded-xl.bg-linear-to-r,.wfh-page .rounded-xl.bg-linear-to-r{padding:15px}.wfh-form .h-fit{position:static}.wfh-list .rounded-xl.bg-white.p-4 .mb-3.flex>*{max-width:none;width:100%}.mom-page table,.wfh-page table{min-width:620px}}
+
+@media print {
+  body * { visibility: hidden; }
+  .sph-print, .sph-print * { visibility: visible; }
+  .sph-print { position: absolute; left: 0; top: 0; width: 100%; }
+  .sph-page { break-after: page; box-shadow: none !important; border: none !important; }
+  .sph-page:last-child { break-after: auto; }
+  @page { size: A4; margin: 14mm; }
+}

@@ -69,7 +69,7 @@ export default function WfhDetail() {
   const giliran = alur.find((a) => a.approver_id === me?.id && a.status === 'menunggu' && alur.every((x) => x.urutan >= a.urutan || x.status === 'disetujui'))
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 wfh-page wfh-detail">
       <PageHeader
         title={`Laporan WFH, ${hariTgl(d.tanggal)}`}
         subtitle={`${milik ? 'Laporan kamu' : `Diajukan ${d.nama}`} · ${STATUS_WFH[d.status] ?? d.status}`}

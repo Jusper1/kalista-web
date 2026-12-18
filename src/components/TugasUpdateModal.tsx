@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { errorMessage, get, send } from '@/lib/api'
 import { Badge, Button, ErrorBox, Field, Modal, Notice, Select, Spinner, Textarea } from '@/components/ui'
 import { Icon } from '@/components/icons'
-import { tgl } from '@/lib/format'
+import { tgl, tglJam } from '@/lib/format'
 import { JENIS_LABEL, PRIORITAS_LABEL, STATUS_LABEL } from '@/lib/tugas'
 import type { TugasDetail } from '@/lib/tugas'
 
@@ -37,6 +37,7 @@ function Form({ t, onClose }: { t: TugasDetail; onClose: () => void }) {
 
   const dibuat = t.riwayat?.find((r) => !r.status_lama)?.waktu
   const pemberi = t.diberikan_oleh_saya ? 'kamu sendiri' : t.diberikan_oleh_nama
+  const catatanLama = [...(t.riwayat ?? [])].reverse().filter((r) => r.catatan).slice(0, 3)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -97,6 +98,20 @@ function Form({ t, onClose }: { t: TugasDetail; onClose: () => void }) {
         <Field label="Catatan update">
           <Textarea rows={4} value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Tulis perkembangan terbaru tugas ini" />
         </Field>
+
+        {catatanLama.length > 0 && (
+          <div className="space-y-2">
+            <div className="text-[13px] font-medium text-slate-700">Catatan sebelumnya</div>
+            <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+              {catatanLama.map((r, i) => (
+                <li key={i} className="px-3 py-2.5">
+                  <div className="text-xs text-slate-500">{[r.diubah_oleh, tglJam(r.waktu)].filter(Boolean).join(', ')}</div>
+                  <p className="mt-0.5 whitespace-pre-line text-[13px] text-slate-700">{r.catatan}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <Notice tone="info">
           Kamu hanya bisa mengubah status dan menambah catatan. Status Selesai memindahkan tugas ke halaman Tugas Selesai. Kalau detail tugas perlu diganti, minta ke pemberi tugas.

@@ -6,7 +6,7 @@ import { download, errorMessage, get, getList, send } from '@/lib/api'
 import { useAuth } from '@/auth/AuthContext'
 import { useOptions } from '@/api/options'
 import type { FieldDef } from '@/components/FormModal'
-import { Badge, Button, ErrorBox, Field, Modal, Select, Spinner } from '@/components/ui'
+import { Badge, Button, ErrorBox, Field, Modal, Select, Spinner, Stat } from '@/components/ui'
 import { jam, label, tgl } from '@/lib/format'
 import ResourceList, { fmt } from './ResourceList'
 
@@ -317,7 +317,19 @@ export function Role() {
 export function Mom() {
   const nav = useNavigate()
   const { can } = useAuth()
+  const summary = useQuery({ queryKey: ['mom-ui-summary'], queryFn: () => getList<Record<string, unknown>>('/api/mom', { per_page: 100 }) })
+  const records = summary.data?.data ?? []
+  const shared = records.filter((r) => r.status !== 'draft').length
+  const drafts = records.filter((r) => r.status === 'draft').length
+  const people = records.reduce((sum, r) => sum + Number(r.jumlah_peserta ?? 0), 0)
   return (
+    <div className="mom-page mom-list space-y-4">
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <Stat label="Total Minutes of Meeting" value={summary.isLoading ? '–' : records.length} icon="calendar" />
+      <Stat label="MoM Draft" value={summary.isLoading ? '–' : drafts} icon="fileText" />
+      <Stat label="MoM Dibagikan" value={summary.isLoading ? '–' : shared} icon="checkCircle" />
+      <Stat label="Total Peserta" value={summary.isLoading ? '–' : people} icon="users" />
+    </div>
     <ResourceList
       title="Minutes of Meeting"
       subtitle="Catatan rapat tim IT KUT, hanya bisa dilihat peserta yang diundang"
@@ -346,6 +358,7 @@ export function Mom() {
         { header: 'Status', key: 'status', render: fmt.badge('status') },
       ]}
     />
+    </div>
   )
 }
 

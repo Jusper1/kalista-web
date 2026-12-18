@@ -11,6 +11,7 @@ interface EventLite { id: number; judul: string; tanggal: string; jam_mulai: str
 interface EventDetail extends EventLite { participants: { id: number; name: string }[] | null }
 interface Keputusan { keputusan: string; pic_id: string; tenggat: string }
 
+/** Dipakai untuk "Buat MoM" (/mom/baru) dan "Ubah MoM" (/mom/:id/ubah). */
 export default function MomForm() {
   const { id } = useParams()
   const mom = useQuery({ queryKey: ['mom', id], queryFn: () => get<MomData>(`/api/mom/${id}`), enabled: !!id })
@@ -96,7 +97,7 @@ function MomFormBody({ mom }: { mom?: MomData }) {
   const back = editing ? `/mom/${id}` : '/mom'
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="space-y-4 mom-page mom-form">
       <PageHeader
         title={editing ? 'Ubah MoM' : 'Buat MoM'}
         subtitle={mom ? mom.judul_event : 'Pilih meeting dulu, info rapat dan peserta akan terisi otomatis'}

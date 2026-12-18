@@ -56,7 +56,7 @@ export default function MomDetail() {
   const hadir = peserta.filter((p) => p.status_kehadiran === 'hadir').length
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 mom-page mom-detail">
       <PageHeader
         title={d.judul_event}
         subtitle={`${tgl(d.tanggal)} · ${jam(d.jam_mulai)}–${jam(d.jam_selesai)}${d.tempat ? ` · ${d.tempat}` : ''}`}

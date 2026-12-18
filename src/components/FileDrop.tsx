@@ -3,16 +3,17 @@ import { Icon } from './icons'
 
 import { MATERI_EXT, MATERI_MAX } from '@/lib/project'
 
-export default function FileDrop({ onFiles, hint }: { onFiles: (f: File[]) => void; hint: string }) {
+/** Area tarik-lepas file. Menolak tipe/ukuran yang pasti ditolak backend. */
+export default function FileDrop({ onFiles, hint, accept = MATERI_EXT, multiple = true }: { onFiles: (f: File[]) => void; hint: string; accept?: string[]; multiple?: boolean }) {
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
   const [err, setErr] = useState('')
 
   const tambah = (list: FileList | null) => {
     const files = Array.from(list ?? [])
-    const bad = files.find((f) => !MATERI_EXT.includes(f.name.slice(f.name.lastIndexOf('.')).toLowerCase()))
+    const bad = files.find((f) => !accept.includes(f.name.slice(f.name.lastIndexOf('.')).toLowerCase()))
     const big = files.find((f) => f.size > MATERI_MAX)
-    if (bad) return setErr(`“${bad.name}” tidak didukung. Gunakan ${MATERI_EXT.slice(0, 4).join(', ')}, atau gambar.`)
+    if (bad) return setErr(`“${bad.name}” tidak didukung. Gunakan ${accept.join(', ')}.`)
     if (big) return setErr(`“${big.name}” melebihi 10 MB.`)
     setErr('')
     if (files.length) onFiles(files)
@@ -32,7 +33,7 @@ export default function FileDrop({ onFiles, hint }: { onFiles: (f: File[]) => vo
         <span className="text-[13px] font-medium text-slate-700">Tarik file ke sini atau klik untuk upload</span>
         <span className="mt-1 text-xs text-slate-500">{hint}</span>
       </button>
-      <input ref={input} type="file" multiple className="hidden" accept={MATERI_EXT.join(',')} onChange={(e) => { tambah(e.target.files); e.target.value = '' }} />
+      <input ref={input} type="file" multiple={multiple} className="hidden" accept={accept.join(',')} onChange={(e) => { tambah(e.target.files); e.target.value = '' }} />
       {err && <p className="mt-2 text-xs text-red-600">{err}</p>}
     </div>
   )

@@ -5,13 +5,16 @@ import { download, errorMessage, get, send, upload } from '@/lib/api'
 import { useAuth } from '@/auth/AuthContext'
 import { Avatar, Badge, Button, ErrorBox, HeaderIconButton, PageHeader, Select, Spinner, Stat } from '@/components/ui'
 import { Icon } from '@/components/icons'
-import { PhaseModal } from '@/components/ProjectModals'
-import type { PhaseData } from '@/components/ProjectModals'
+import PhaseModal from '@/components/PhaseModal'
 import PhaseMatrix from '@/components/PhaseMatrix'
+import SphPreview from '@/components/SphPreview'
+import UploadSphModal from '@/components/UploadSphModal'
 import ProjectTimeline from '@/components/ProjectTimeline'
 import { iso, tgl, tglPanjang } from '@/lib/format'
 import { STATUS_PHASE_LABEL, STATUS_PROYEK_LABEL, anggotaUnik, hariAntara, statusTampil, ukuranFile } from '@/lib/project'
 import type { Phase, ProyekDetail } from '@/lib/project'
+import { sphAdaIsi, sphDari } from '@/lib/sph'
+import type { SphData } from '@/lib/sph'
 
 function Panel({ judul, aksi, children, className = '' }: { judul: string; aksi?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
@@ -40,11 +43,13 @@ export default function ProjectDetail() {
   const { can } = useAuth()
   const qc = useQueryClient()
   const key = ['project', id]
-  const [phaseForm, setPhaseForm] = useState<PhaseData | 'new' | null>(null)
+  const [phaseForm, setPhaseForm] = useState<Phase | 'new' | null>(null)
   const [msg, setMsg] = useState('')
+  const [uploadSph, setUploadSph] = useState(false)
   const [hariIni] = useState(() => iso(new Date()))
 
   const q = useQuery({ queryKey: key, queryFn: () => get<ProyekDetail>(`/api/projects/${id}`) })
+  const sphQ = useQuery({ queryKey: ['project-sph', id], queryFn: () => get<Partial<SphData>>(`/api/projects/${id}/sph`), enabled: q.data?.status === 'draft', retry: false })
   const refresh = () => {
     qc.invalidateQueries({ queryKey: key })
     qc.invalidateQueries({ queryKey: ['project-list'] })
@@ -93,56 +98,14 @@ export default function ProjectDetail() {
     ...(['belum_mulai', 'berjalan', 'selesai'] as const)
       .filter((s) => s !== p.status)
       .map((s) => ({ label: `Tandai ${STATUS_PHASE_LABEL[s].toLowerCase()}`, icon: (s === 'selesai' ? 'checkCircle' : s === 'berjalan' ? 'play' : 'refresh') as 'checkCircle', onClick: () => setStatusPhase.mutate({ p, status: s }) })),
-    { label: 'Ubah phase', icon: 'edit' as const, onClick: () => setPhaseForm(p as unknown as PhaseData) },
+    { label: 'Ubah phase', icon: 'edit' as const, onClick: () => setPhaseForm(p) },
     ...(can('manajemen_project', 'hapus') ? [{ label: 'Hapus phase', icon: 'trash' as const, danger: true, onClick: () => confirm(`Hapus phase ${p.urutan}?`) && delPhase.mutate(p.id) }] : []),
   ]
 
-  return (
-    <div className="space-y-5">
-      <PageHeader
-        title={d.nama_proyek}
-        subtitle={<>{d.klien_unit ?? 'Tanpa klien'}{d.pic_nama ? `, PM ${d.pic_nama}` : ''} <span className="mx-1.5 opacity-60">•</span> {tglPanjang()}</>}
-        actions={
-          <>
-            <HeaderIconButton icon="refresh" label="Segarkan" spinning={q.isFetching} onClick={refresh} />
-            <Button variant="light" onClick={() => nav('/project')}><Icon name="arrowLeft" size={16} /> Daftar</Button>
-            {canEdit && <Button variant="light" onClick={() => nav(`/project/${d.id}/ubah`)}><Icon name="edit" size={16} /> Edit project</Button>}
-          </>
-        }
-      />
-      {msg && <ErrorBox msg={msg} />}
+  const sph = sphDari(sphQ.data)
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat icon="pieChart" label="Progres" value={`${d.progres}%`} />
-        <Stat icon="layers" label="Phase berjalan" value={`${berjalan} dari ${phases.length}`} />
-        <Stat icon="users" label="Anggota" value={anggotaUnik(phases).size} />
-        <Stat icon="calendar" label="Sisa waktu" value={sisa == null ? '—' : sisa >= 0 ? `${sisa} hari` : `Lewat ${-sisa} hari`} tone={sisa != null && sisa < 0 ? 'danger' : 'default'} />
-      </div>
-
-      <div className="grid items-start gap-5 lg:grid-cols-[1fr_340px]">
-        <Panel judul="Timeline phase">
-          <div className="p-4"><ProjectTimeline phases={phases} hariIni={hariIni} /></div>
-        </Panel>
-
-        <div className="space-y-5">
-          <Panel judul="Info project">
-            <div className="divide-y divide-slate-100 px-4 py-2">
-              <Baris k="Project manager">{d.pic_nama ? <span className="inline-flex items-center gap-2"><Avatar nama={d.pic_nama} size="sm" warna />{d.pic_nama}</span> : '—'}</Baris>
-              <Baris k="Klien">{d.klien_unit ?? '—'}</Baris>
-              <Baris k="Mulai">{tgl(d.tanggal_mulai)}</Baris>
-              <Baris k="Target selesai">{tgl(d.tanggal_selesai)}</Baris>
-              <Baris k="Status">
-                {canEdit ? (
-                  <Select className="!w-auto !py-1 text-[13px]" value={d.status} disabled={setStatusProyek.isPending} onChange={(e) => setStatusProyek.mutate(e.target.value)} aria-label="Status project">
-                    {Object.entries(STATUS_PROYEK_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                  </Select>
-                ) : <Badge tone={st.tone} dot>{st.label}</Badge>}
-              </Baris>
-            </div>
-            {d.deskripsi && <p className="whitespace-pre-line border-t border-slate-100 px-4 py-3 text-[13px] text-slate-600">{d.deskripsi}</p>}
-          </Panel>
-
-          <Panel
+  const materiPanel = (
+        <Panel
             judul="Materi project"
             aksi={can('manajemen_project', 'buat') && (
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[13px] font-medium text-brand hover:bg-slate-50">
@@ -166,9 +129,9 @@ export default function ProjectDetail() {
               ))}
             </ul>
           </Panel>
-        </div>
-      </div>
+  )
 
+  const timPanel = (
       <Panel
         judul="Tim per phase"
         aksi={can('manajemen_project', 'buat') && (
@@ -177,10 +140,131 @@ export default function ProjectDetail() {
       >
         <PhaseMatrix phases={phases} aksi={canEdit ? aksiPhase : undefined} />
       </Panel>
+  )
 
+  const modals = (
+    <>
       {phaseForm && (
         <PhaseModal proyekId={d.id} phase={phaseForm === 'new' ? undefined : phaseForm} nextUrutan={nextUrutan} onClose={() => setPhaseForm(null)} />
       )}
+      {uploadSph && <UploadSphModal proyek={d} nomorSurat={sph.nomor_surat} onClose={() => setUploadSph(false)} />}
+    </>
+  )
+
+  if (d.status === 'draft') {
+    return (
+      <div className="space-y-5">
+        <PageHeader
+          title={d.nama_proyek}
+          subtitle={<>Draft{d.pic_nama ? `, PM ${d.pic_nama}` : ''} <span className="mx-1.5 opacity-60">•</span> {tglPanjang()}</>}
+          actions={
+            <>
+              <HeaderIconButton icon="refresh" label="Segarkan" spinning={q.isFetching} onClick={refresh} />
+              <Button variant="light" onClick={() => nav('/project')}><Icon name="arrowLeft" size={16} /> Daftar</Button>
+              {canEdit && <Button variant="light" onClick={() => nav(`/project/${d.id}/ubah`)}><Icon name="edit" size={16} /> Edit draft</Button>}
+            </>
+          }
+        />
+        {msg && <ErrorBox msg={msg} />}
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <Panel judul="Pratinjau dokumen">
+            <div className="bg-slate-50/60 p-4">
+              {sphQ.isLoading ? <Spinner /> : sphAdaIsi(sph) ? (
+                <SphPreview sph={sph} namaProyek={d.nama_proyek} />
+              ) : (
+                <div className="py-14 text-center">
+                  <p className="text-sm font-medium text-slate-700">Data SPH belum diisi</p>
+                  <p className="mt-1 text-[13px] text-slate-500">{sphQ.isError ? 'Data SPH belum bisa dimuat dari server.' : 'Lengkapi data SPH, rincian biaya, dan timeline lewat Edit draft.'}</p>
+                </div>
+              )}
+            </div>
+          </Panel>
+          <div className="space-y-5">
+            <Panel judul="Status project">
+              <ol className="space-y-4 p-4">
+                {([
+                  ['checkCircle', 'text-brand', 'Draft dibuat', d.pic_nama ?? 'Project tersimpan sebagai draft'],
+                  ['clock', 'text-amber-500', 'Menunggu SPH bertanda tangan', 'Unduh SPH, minta tanda tangan, lalu upload'],
+                  ['loader', 'text-slate-300', 'Eksekusi', 'Project berjalan dan phase siap dikerjakan'],
+                ] as const).map(([ic, warna, t, sub]) => (
+                  <li key={t} className="flex items-start gap-3">
+                    <Icon name={ic} size={18} className={`mt-0.5 ${warna}`} />
+                    <div><div className="text-[13px] font-semibold text-slate-800">{t}</div><div className="text-xs text-slate-500">{sub}</div></div>
+                  </li>
+                ))}
+              </ol>
+            </Panel>
+            <Panel judul="Lanjut ke eksekusi">
+              <div className="space-y-3 p-4">
+                <p className="text-[13px] text-slate-600">Upload SPH yang sudah ditandatangani. Setelah itu project berjalan dan phase siap dikerjakan.</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button variant="ghost" disabled={!sphAdaIsi(sph)} onClick={() => window.print()}>Unduh SPH</Button>
+                  {can('manajemen_project', 'ubah') && <Button disabled={!sphAdaIsi(sph)} onClick={() => setUploadSph(true)}>Upload SPH</Button>}
+                </div>
+                <p className="text-xs text-slate-500">“Unduh SPH” membuka dialog cetak; pilih “Simpan sebagai PDF”.</p>
+              </div>
+            </Panel>
+            {materiPanel}
+          </div>
+        </div>
+        {timPanel}
+        {modals}
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title={d.nama_proyek}
+        subtitle={<>{d.klien_unit ?? 'Tanpa klien'}{d.pic_nama ? `, PM ${d.pic_nama}` : ''} <span className="mx-1.5 opacity-60">•</span> {tglPanjang()}</>}
+        actions={
+          <>
+            <HeaderIconButton icon="refresh" label="Segarkan" spinning={q.isFetching} onClick={refresh} />
+            <Button variant="light" onClick={() => nav('/project')}><Icon name="arrowLeft" size={16} /> Daftar</Button>
+            {canEdit && <Button variant="light" onClick={() => nav(`/project/${d.id}/ubah`)}><Icon name="edit" size={16} /> Edit project</Button>}
+          </>
+        }
+      />
+      {msg && <ErrorBox msg={msg} />}
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat icon="pieChart" label="Progres" value={`${d.progres}%`} />
+        <Stat icon="layers" label="Phase berjalan" value={`${berjalan} dari ${phases.length}`} />
+        <Stat icon="users" label="Anggota" value={anggotaUnik(phases).size} />
+        <Stat icon="calendar" label="Sisa waktu" value={sisa == null ? '—' : sisa >= 0 ? `${sisa} hari` : `Lewat ${-sisa} hari`} tone={sisa != null && sisa < 0 ? 'danger' : 'default'} />
+      </div>
+
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <Panel judul="Timeline phase">
+          <div className="p-4"><ProjectTimeline phases={phases} hariIni={hariIni} /></div>
+        </Panel>
+
+        <div className="space-y-5">
+          <Panel judul="Info project">
+            <div className="divide-y divide-slate-100 px-4 py-2">
+              <Baris k="Project manager">{d.pic_nama ? <span className="inline-flex items-center gap-2"><Avatar nama={d.pic_nama} size="sm" warna />{d.pic_nama}</span> : '—'}</Baris>
+              <Baris k="Klien">{d.klien_unit ?? '—'}</Baris>
+              <Baris k="Mulai">{tgl(d.tanggal_mulai)}</Baris>
+              <Baris k="Target selesai">{tgl(d.tanggal_selesai)}</Baris>
+              <Baris k="Status">
+                {canEdit ? (
+                  <Select className="!w-auto !py-1 text-[13px]" value={d.status} disabled={setStatusProyek.isPending} onChange={(e) => setStatusProyek.mutate(e.target.value)} aria-label="Status project">
+                    {Object.entries(STATUS_PROYEK_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </Select>
+                ) : <Badge tone={st.tone} dot>{st.label}</Badge>}
+              </Baris>
+            </div>
+            {d.deskripsi && <p className="whitespace-pre-line border-t border-slate-100 px-4 py-3 text-[13px] text-slate-600">{d.deskripsi}</p>}
+          </Panel>
+
+          {materiPanel}
+        </div>
+      </div>
+
+      {timPanel}
+
+      {modals}
     </div>
   )
 }

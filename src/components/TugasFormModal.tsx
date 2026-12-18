@@ -139,6 +139,10 @@ export default function TugasFormModal({ tugas, onClose, defaultPenerima }: { tu
             <Select value={f.jenis_tugas} onChange={set('jenis_tugas')}>
               <option value="development">Development</option>
               <option value="bug_fixing">Bug Fixing</option>
+              <option value="testing">Testing</option>
+              <option value="design">Design</option>
+              <option value="research">Research</option>
+              <option value="documentation">Documentation</option>
               <option value="lainnya">Lainnya</option>
             </Select>
           </Field>

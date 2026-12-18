@@ -34,7 +34,7 @@ export default function WfhList() {
   const perluSaya = semua.filter((x) => x.user_id !== me?.id && x.status === 'menunggu_persetujuan' && (x.persetujuan ?? []).some((p) => p.approver_id === me?.id && p.status === 'menunggu')).length
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 wfh-page wfh-list">
       <PageHeader
         title="Work From Home"
         subtitle="Riwayat laporan WFH dan status persetujuannya"

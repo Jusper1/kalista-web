@@ -38,6 +38,7 @@ function InfoBaris({ k, v }: { k: string; v: React.ReactNode }) {
 
 function entri(r: Riwayat): { ikon: IconName; judul: string; hijau?: boolean } {
   if (!r.status_lama) return { ikon: 'plusCircle', judul: 'Tugas dibuat' }
+  if (r.status_lama === r.status_baru) return { ikon: 'edit', judul: 'Catatan update' }
   if (r.status_baru === 'selesai') return { ikon: 'checkCircle', judul: 'Ditandai selesai', hijau: true }
   if (r.status_baru === 'dikerjakan') return { ikon: 'play', judul: 'Mulai dikerjakan' }
   if (r.status_baru === 'belum_mulai') return { ikon: 'refresh', judul: 'Dikembalikan ke belum mulai' }

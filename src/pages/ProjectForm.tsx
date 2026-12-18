@@ -8,9 +8,12 @@ import { Avatar, Button, ErrorBox, Field, HeaderIconButton, Input, Notice, PageH
 import { Icon } from '@/components/icons'
 import FileDrop from '@/components/FileDrop'
 import PenerimaPicker from '@/components/PenerimaPicker'
-import { tglPanjang } from '@/lib/format'
+import SphSections from '@/components/SphSections'
+import { iso, tglPanjang } from '@/lib/format'
 import { PERAN_BAWAAN, hariAntara, ukuranFile } from '@/lib/project'
 import type { ProyekDetail } from '@/lib/project'
+import { hitungTimeline, sphAdaIsi, sphDari } from '@/lib/sph'
+import type { SphData } from '@/lib/sph'
 
 interface PhaseDraft {
   id?: number
@@ -18,8 +21,8 @@ interface PhaseDraft {
   mulai: string
   selesai: string
   status: string
-  anggota: Record<string, number[]>
-  extra: string[]
+  anggota: Record<string, number[]> // peran -> user_id[]
+  extra: string[] // peran kustom yang ditambahkan di phase ini
 }
 const kosong = (): PhaseDraft => ({ nama: '', mulai: '', selesai: '', status: 'belum_mulai', anggota: {}, extra: [] })
 
@@ -27,15 +30,18 @@ interface Periksa {
   peringatan: { pesan: string }[]
 }
 
+/** Wrapper: bila ada :id, muat dulu detail project untuk mode Edit. */
 export default function ProjectForm() {
   const { id } = useParams()
   const q = useQuery({ queryKey: ['project', id], queryFn: () => get<ProyekDetail>(`/api/projects/${id}`), enabled: !!id })
-  if (id && q.isLoading) return <Spinner />
+  // Data SPH bersifat tambahan: bila endpoint belum tersedia, form tetap bisa dipakai dengan SPH kosong.
+  const sphQ = useQuery({ queryKey: ['project-sph', id], queryFn: () => get<Partial<SphData>>(`/api/projects/${id}/sph`), enabled: !!id, retry: false })
+  if (id && (q.isLoading || sphQ.isLoading)) return <Spinner />
   if (id && (q.isError || !q.data)) return <ErrorBox msg={errorMessage(q.error)} />
-  return <Form key={id ?? 'baru'} d={q.data} />
+  return <Form key={id ?? 'baru'} d={q.data} sph0={sphQ.data} />
 }
 
-function Form({ d }: { d?: ProyekDetail }) {
+function Form({ d, sph0 }: { d?: ProyekDetail; sph0?: Partial<SphData> }) {
   const edit = !!d
   const nav = useNavigate()
   const qc = useQueryClient()
@@ -60,12 +66,14 @@ function Form({ d }: { d?: ProyekDetail }) {
         })
       : [kosong()],
   )
+  const [sph, setSph] = useState<SphData>(() => sphDari(sph0))
   const [files, setFiles] = useState<File[]>([])
   const [materi, setMateri] = useState(d?.materials ?? [])
   const [peranBaru, setPeranBaru] = useState<{ i: number; text: string } | null>(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [createdId, setCreatedId] = useState<number | null>(null)
+  // Langkah yang sudah sukses, supaya percobaan ulang tidak menggandakan phase/materi atau menghapus dua kali.
   const done = useRef(new Set<string>())
 
   const setPhase = (i: number, patch: Partial<PhaseDraft>) => setPhases((p) => p.map((x, j) => (j === i ? { ...x, ...patch } : x)))
@@ -74,9 +82,11 @@ function Form({ d }: { d?: ProyekDetail }) {
 
   const idAnggota = useMemo(() => [...new Set(phases.flatMap((p) => Object.values(p.anggota).flat()))], [phases])
 
+  // Beban tugas aktif semua anggota (chip "N aktif" dan panel samping).
   const bebanQ = useQuery({ queryKey: ['tim-beban'], queryFn: () => get<{ user_id: number; aktif: number }[]>('/api/tim/beban'), retry: false })
   const aktif = useMemo(() => Object.fromEntries((bebanQ.data ?? []).map((b) => [b.user_id, b.aktif])), [bebanQ.data])
 
+  // Peringatan cuti/dinas yang bentrok dengan tanggal tiap phase.
   const cek = useQueries({
     queries: phases.map((p) => {
       const ids = [...new Set(Object.values(p.anggota).flat())]
@@ -94,6 +104,7 @@ function Form({ d }: { d?: ProyekDetail }) {
   const tglMulai = phases.map((p) => p.mulai).filter(Boolean).sort()[0]
   const tglSelesai = phases.map((p) => p.selesai).filter(Boolean).sort().slice(-1)[0]
   const durasi = tglMulai && tglSelesai ? hariAntara(tglMulai, tglSelesai) + 1 : null
+  const mandays = useMemo(() => hitungTimeline(sph.timeline).total, [sph.timeline])
 
   const hapusMateri = useMutation({
     mutationFn: (mid: number) => send('delete', `/api/projects/${d!.id}/materials/${mid}`),
@@ -143,6 +154,7 @@ function Form({ d }: { d?: ProyekDetail }) {
         anggota: Object.entries(p.anggota).flatMap(([peran, ids]) => ids.map((user_id) => ({ user_id, peran }))),
       })
       if (edit) {
+        // Urutan: hapus dulu, lalu ubah (menurun nomor urutan), terakhir tambah — menghindari bentrok kunci unik urutan.
         const tetap = new Set(phases.map((p) => p.id).filter(Boolean))
         for (const old of d!.phases ?? []) {
           if (!tetap.has(old.id)) await ok(`del${old.id}`, () => send('delete', `/api/projects/${id}/phases/${old.id}`))
@@ -153,7 +165,8 @@ function Form({ d }: { d?: ProyekDetail }) {
         else await ok(`new${i}`, () => send('post', `/api/projects/${id}/phases`, body(p, i)))
       }
       for (const [i, file] of files.entries()) await ok(`file${i}`, () => upload(`/api/projects/${id}/materials`, 'file', file))
-      ;['project-list', 'project'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
+      if (edit || sphAdaIsi(sph)) await ok('sph', () => send('put', `/api/projects/${id}/sph`, { ...sph, tanggal_surat: sph.tanggal_surat || iso(new Date()) }))
+      ;['project-list', 'project', 'project-sph'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
       nav(`/project/${id}`)
     } catch (e) {
       setErr(errorMessage(e))
@@ -183,11 +196,12 @@ function Form({ d }: { d?: ProyekDetail }) {
       />
       {err && (
         <div className="mb-4">
-          <ErrorBox msg={createdId ? `${err}. Project sudah dibuat; kirim lagi untuk melanjutkan sisanya, atau buka detail project.` : err} />
+          <ErrorBox msg={createdId ? `${err}. Project sudah dibuat; kirim lagi untuk melanjutkan sisanya.` : err} />
+          {createdId && <button type="button" className="mt-2 text-[13px] font-medium text-brand hover:underline" onClick={() => nav(`/project/${createdId}`)}>Buka detail project</button>}
         </div>
       )}
 
-      <div className="grid items-start gap-5 lg:grid-cols-[1fr_300px]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         <section className={kartu}>
           <h2 className="mb-3 text-[15px] font-semibold text-slate-800">Form project</h2>
           <div className={dalam}>
@@ -308,8 +322,14 @@ function Form({ d }: { d?: ProyekDetail }) {
               ))}
             </div>
 
+            <SphSections value={sph} onChange={setSph} />
+
             {peringatan.length > 0 && (
-              <div className="border-t border-slate-100 p-5">
+              <div className="space-y-3 border-t border-slate-100 p-5">
+                <div>
+                  <h3 className="text-[15px] font-semibold text-slate-800">Jadwal anggota</h3>
+                  <p className="text-xs text-slate-500">Cek bentrok cuti atau dinas dengan tanggal phase</p>
+                </div>
                 <Notice tone="warning" icon="alertTriangle">
                   {peringatan.map((w, i) => <div key={i}>{w}</div>)}
                   <div className="mt-0.5 text-xs opacity-80">Cek lagi sebelum project dibuat.</div>
@@ -330,7 +350,7 @@ function Form({ d }: { d?: ProyekDetail }) {
             <h2 className="mb-3 text-[15px] font-semibold text-slate-800">Ringkasan</h2>
             <dl className={`${dalam} space-y-3 p-4 text-[13px]`}>
               {[
-                ['Durasi', durasi ? `${durasi} hari` : '—'],
+                ['Durasi', mandays > 0 ? `${mandays} ${sph.timeline.mode === 'mandays' ? 'mandays' : 'hari'}` : durasi ? `${durasi} hari` : '—'],
                 ['Phase', `${phases.filter((p) => p.nama.trim()).length} phase`],
                 ['Anggota', `${idAnggota.length} orang`],
                 ['Materi', `${materi.length + files.length} file`],
@@ -369,9 +389,9 @@ function Form({ d }: { d?: ProyekDetail }) {
             <h2 className="mb-3 text-[15px] font-semibold text-slate-800">Alur project</h2>
             <ol className={`${dalam} space-y-3 p-4`}>
               {[
-                ['Simpan project', 'Simpan sebagai draft, atau langsung sebagai persiapan'],
-                ['Jalankan phase', 'Ubah status phase menjadi berjalan saat dimulai'],
-                ['Selesai', 'Progres dihitung otomatis dari phase yang selesai'],
+                ['Draft dan SPH', 'Simpan form, SPH dibuat otomatis'],
+                ['Tanda tangan SPH', 'Unduh, minta tanda tangan, lalu upload'],
+                ['Eksekusi', 'Project berjalan dan phase siap dikerjakan'],
               ].map(([t, s], i) => (
                 <li key={t} className="flex items-start gap-3">
                   <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#d6efec] text-[11px] font-semibold text-brand">{i + 1}</span>

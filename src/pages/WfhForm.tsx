@@ -132,7 +132,7 @@ export default function WfhForm() {
   const status = detail.data?.status ?? 'draft'
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="space-y-4 wfh-page wfh-form">
       <PageHeader
         title="Laporan Work From Home"
         subtitle="Isi laporan pekerjaan harian selama WFH"
