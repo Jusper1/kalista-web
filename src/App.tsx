@@ -22,7 +22,8 @@ import MomDetail from '@/pages/MomDetail'
 import Profil from '@/pages/Profil'
 import WfhList from '@/pages/WfhList'
 import WfhDetail from '@/pages/WfhDetail'
-import { JenisEvent, Karyawan, Lokasi, Mom, Proyek, Role } from '@/pages/Modules'
+import { Mom } from '@/pages/Modules'
+import { JenisEvent, Karyawan, Lokasi, Proyek, Role } from '@/pages/Master'
 
 const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
 

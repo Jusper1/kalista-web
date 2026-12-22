@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { errorMessage, get, send, upload } from '@/lib/api'
+import { tgl } from '@/lib/format'
 import { useBlobUrl } from './useBlobUrl'
-import { Button, Card, ErrorBox } from './ui'
+import { Button, ErrorBox } from './ui'
 
 interface Info {
   ada: boolean
   nama_file?: string
   ukuran?: number
+  diunggah_pada?: string
   lebar?: number
   tinggi?: number
 }
@@ -40,22 +42,26 @@ export default function SignatureCard() {
   }
 
   return (
-    <Card className="space-y-3">
-      <div>
-        <h3 className="font-semibold">Tanda Tangan</h3>
-        <p className="text-xs text-slate-500">PNG, maks. 1 MB, latar transparan lebih rapi. Dipakai di dokumen laporan WFH.</p>
-      </div>
+    <section className="space-y-3">
+      <h3 className="font-semibold">Tanda tangan digital</h3>
       {err && <ErrorBox msg={err} />}
-      <div className="flex h-28 items-center justify-center rounded-lg border border-dashed bg-slate-50">
-        {ada && img ? <img src={img} alt="Tanda tangan" className="max-h-24 max-w-full" /> : <span className="text-sm text-slate-400">{info.isLoading ? 'Memuat…' : 'Belum ada tanda tangan'}</span>}
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="flex h-24 w-60 items-center justify-center rounded-lg border border-slate-200">
+          {ada && img ? <img src={img} alt="Tanda tangan" className="max-h-20 max-w-full" /> : <span className="text-sm text-slate-400">{info.isLoading ? 'Memuat…' : 'Belum ada'}</span>}
+        </div>
+        <div className="space-y-1 text-[13px] text-slate-600">
+          {ada && <p className="font-medium text-slate-800">{info.data?.nama_file}</p>}
+          {ada && <p>{Math.ceil((info.data?.ukuran ?? 0) / 1024)} KB, diunggah {tgl(info.data?.diunggah_pada)}</p>}
+          <p>PNG latar transparan, maksimal 1 MB, lebar minimal 400 px</p>
+          <div className="flex gap-2 pt-1">
+            <label className="cursor-pointer rounded-lg border border-slate-200 px-4 py-2 font-medium hover:bg-slate-50">
+              {up.isPending ? 'Mengunggah…' : ada ? 'Ganti tanda tangan' : 'Unggah tanda tangan'}
+              <input type="file" accept="image/png" className="sr-only" onChange={(e) => { pilih(e.target.files?.[0]); e.target.value = '' }} />
+            </label>
+            {ada && <Button type="button" variant="ghost" className="!border-0 !text-red-600" disabled={del.isPending} onClick={() => confirm('Hapus tanda tangan?') && del.mutate()}>Hapus</Button>}
+          </div>
+        </div>
       </div>
-      <div className="flex items-center gap-2">
-        <label className="cursor-pointer rounded-lg bg-brand px-3 py-2 text-sm font-medium text-white hover:bg-brand-dark">
-          {up.isPending ? 'Mengunggah…' : ada ? 'Ganti tanda tangan' : 'Unggah tanda tangan'}
-          <input type="file" accept="image/png" className="hidden" onChange={(e) => { pilih(e.target.files?.[0]); e.target.value = '' }} />
-        </label>
-        {ada && <Button variant="ghost" disabled={del.isPending} onClick={() => confirm('Hapus tanda tangan?') && del.mutate()}>Hapus</Button>}
-      </div>
-    </Card>
+    </section>
   )
 }
