@@ -19,10 +19,10 @@ import ProjectForm from '@/pages/ProjectForm'
 import WfhForm from '@/pages/WfhForm'
 import MomForm from '@/pages/MomForm'
 import MomDetail from '@/pages/MomDetail'
+import MomList from '@/pages/MomList'
 import Profil from '@/pages/Profil'
 import WfhList from '@/pages/WfhList'
 import WfhDetail from '@/pages/WfhDetail'
-import { Mom } from '@/pages/Modules'
 import { JenisEvent, Karyawan, Lokasi, Proyek, Role } from '@/pages/Master'
 
 const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
@@ -66,7 +66,7 @@ export default function App() {
                   <Route path="/project/:id/ubah" element={<ProjectForm />} />
                 </>)}
                 {guarded('mom', <>
-                  <Route path="/mom" element={<Mom />} />
+                  <Route path="/mom" element={<MomList />} />
                   <Route path="/mom/baru" element={<MomForm />} />
                   <Route path="/mom/:id" element={<MomDetail />} />
                   <Route path="/mom/:id/ubah" element={<MomForm />} />

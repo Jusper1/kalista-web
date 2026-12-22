@@ -49,3 +49,16 @@ export function hariTgl(s: string): string {
   const d = new Date(`${s.slice(0, 10)}T00:00:00`)
   return d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })
 }
+
+export const peranSingkat = (j: string | null) => (j ? j.split(' ')[0] : 'Atasan')
+
+export function statusWfh(r: Pick<WfhRow, 'status' | 'persetujuan'>): { label: string; tone: string } {
+  if (r.status === 'disetujui') return { label: 'Disetujui', tone: 'tersedia' }
+  if (r.status === 'perlu_revisi') return { label: 'Perlu Revisi', tone: 'terlambat' }
+  if (r.status === 'menunggu_persetujuan') {
+    const alur = r.persetujuan ?? []
+    const next = alur.find((a) => a.status === 'menunggu' && alur.every((x) => x.urutan >= a.urutan || x.status === 'disetujui'))
+    return { label: `Menunggu ${peranSingkat(next?.jabatan_approver ?? null)}`, tone: 'mendekati' }
+  }
+  return { label: STATUS_WFH[r.status] ?? r.status, tone: 'persiapan' }
+}
